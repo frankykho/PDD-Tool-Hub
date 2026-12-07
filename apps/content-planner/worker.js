@@ -1445,15 +1445,17 @@ export function cleanPick(b, today = wibToday()) {
   if (!(p.sl < p.entry && (p.entry_hi || p.entry) < p.tp1 && (!p.tp2 || p.tp1 < p.tp2))) return { error: "Urutan harga harus SL < entry < TP1 < TP2." };
   return p;
 }
-/** Status dari harga penutupan [{d, c}] (urut tanggal) sejak tanggal pick: SL atau TP1 yang tercapai duluan; setelah TP1 tetap dipantau sampai TP2. */
+/** Status dari bar harian [{d, c, h, l}] (urut tanggal) sejak tanggal pick: TP kena saat high menyentuh target,
+ *  SL saat low <= SL; yang tercapai duluan menentukan (keduanya di hari yang sama: TP, urutan jamnya tidak diketahui). Setelah TP1 tetap dipantau sampai TP2. */
 export function pickStatus(p, bars) {
   let status = "open", hit_date = null, tp2_date = null, last = null, last_date = null;
-  for (const { d, c } of bars) {
+  for (const { d, c, h, l } of bars) {
     if (d < p.date) continue;
+    const hi = h ?? c, lo = l ?? c;
     last = c; last_date = d;
-    if (status === "open" && c <= p.sl) { status = "sl"; hit_date = d; break; }
-    if (status === "open" && c >= p.tp1) { status = "tp1"; hit_date = d; }
-    if (status === "tp1" && p.tp2 && c >= p.tp2) { status = "tp2"; tp2_date = d; break; }
+    if (status === "open" && hi >= p.tp1) { status = "tp1"; hit_date = d; }
+    else if (status === "open" && lo <= p.sl) { status = "sl"; hit_date = d; break; }
+    if (status === "tp1" && p.tp2 && hi >= p.tp2) { status = "tp2"; tp2_date = d; break; }
   }
   return { status, hit_date, tp2_date, last, last_date };
 }
@@ -1468,14 +1470,14 @@ export function eodSlot(now = Date.now()) {
   if (w.getUTCHours() * 60 + w.getUTCMinutes() < 16 * 60 + 30) w.setUTCDate(w.getUTCDate() - 1);
   return w.toISOString().slice(0, 10);
 }
-/** Harga penutupan harian dari Yahoo sejak tanggal from (WIB), hanya sampai tanggal EOD final. */
+/** Harga penutupan, tertinggi & terendah harian dari Yahoo sejak tanggal from (WIB), hanya sampai tanggal EOD final. */
 async function eodCloses(sym, from, upto) {
   const p1 = Math.floor(Date.parse(from + "T00:00:00+07:00") / 1000) - 86400, p2 = Math.floor(Date.now() / 1000) + 86400;
   const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?period1=${p1}&period2=${p2}&interval=1d`,
     { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36", Accept: "application/json" } });
   if (!r.ok) throw new Error("Yahoo " + r.status);
-  const x = (await r.json())?.chart?.result?.[0], ts = x?.timestamp || [], c = x?.indicators?.quote?.[0]?.close || [];
-  return ts.map((t, i) => ({ d: new Date(t * 1000 + 7 * 3600e3).toISOString().slice(0, 10), c: c[i] == null ? null : Math.round(c[i]) })).filter((b) => b.c && b.d <= upto);
+  const x = (await r.json())?.chart?.result?.[0], ts = x?.timestamp || [], c = x?.indicators?.quote?.[0]?.close || [], h = x?.indicators?.quote?.[0]?.high || [], l = x?.indicators?.quote?.[0]?.low || [];
+  return ts.map((t, i) => ({ d: new Date(t * 1000 + 7 * 3600e3).toISOString().slice(0, 10), c: c[i] == null ? null : Math.round(c[i]), h: h[i] == null ? null : Math.round(h[i]), l: l[i] == null ? null : Math.round(l[i]) })).filter((b) => b.c && b.d <= upto);
 }
 const PCOLS = ["date", "code", "entry", "entry_hi", "sl", "tp1", "tp2"];
 async function savePick(env, me, b) {
@@ -1510,7 +1512,8 @@ async function listPicks(env, from, to, withIhsg) {
   if (!ISO.test(from) || !ISO.test(to) || from > to) return { error: "Periode belum benar." };
   if ((Date.parse(to) - Date.parse(from)) / 864e5 > 400) return { error: "Periode maksimal 1 tahun." };
   const picks = (await env.DB.prepare("SELECT * FROM stockpick WHERE date BETWEEN ? AND ? ORDER BY date, created_at").bind(from, to).all()).results;
-  const slot = eodSlot(), todo = picks.filter((p) => (p.status === "open" || (p.status === "tp1" && p.tp2)) && (p.checked || "") < slot);
+  // checked berakhiran "hl" = sudah dihitung dengan aturan TP dari high & SL dari low; yang belum (termasuk yang sudah ditutup) dihitung ulang sekali
+  const slot = eodSlot(), todo = picks.filter((p) => !(p.checked || "").endsWith("hl") || ((p.status === "open" || (p.status === "tp1" && p.tp2)) && p.checked < slot));
   // shortcut: maks. 40 kode per kali buka (batas 50 subrequest Workers Free); sisanya dicek saat dibuka berikutnya
   const codes = [...new Set(todo.slice().sort((a, b) => (a.checked || "").localeCompare(b.checked || "")).map((p) => p.code))].slice(0, 40);
   const upd = [];
@@ -1519,8 +1522,8 @@ async function listPicks(env, from, to, withIhsg) {
     const bars = await eodCloses(code + ".JK", mine.reduce((a, p) => (p.date < a ? p.date : a), mine[0].date), slot).catch(() => null);
     if (!bars) return;   // Yahoo gagal: status lama dipakai, dicoba lagi saat dibuka berikutnya
     for (const p of mine) {
-      Object.assign(p, pickStatus(p, bars), { checked: slot });
-      upd.push(env.DB.prepare("UPDATE stockpick SET status=?, hit_date=?, tp2_date=?, last=?, last_date=?, checked=? WHERE id=?").bind(p.status, p.hit_date, p.tp2_date, p.last, p.last_date, slot, p.id));
+      Object.assign(p, pickStatus(p, bars), { checked: slot + "hl" });
+      upd.push(env.DB.prepare("UPDATE stockpick SET status=?, hit_date=?, tp2_date=?, last=?, last_date=?, checked=? WHERE id=?").bind(p.status, p.hit_date, p.tp2_date, p.last, p.last_date, p.checked, p.id));
     }
   }));
   if (upd.length) await env.DB.batch(upd);

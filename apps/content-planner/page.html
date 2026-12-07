@@ -1046,12 +1046,12 @@ async function saveWaUi(){
     delete DV.waDraft[d];waRedraw();
   }catch(e){$("waMsg").textContent="Belum disimpan";showErr("calErr",e)}
 }
-// stock pick: entry, SL, TP1, TP2; status dari harga penutupan (EOD) sejak pick dibuat, dihitung server saat dibuka
+// stock pick: entry, SL, TP1, TP2; TP dari harga tertinggi harian, SL dari harga terendah harian sejak pick dibuat, dihitung server saat dibuka
 const PST={open:"On going",sl:"Kena SL",tp1:"Kena TP1",tp2:"Kena TP2"},PCL={open:2,sl:5,tp1:4,tp2:4};
 const pctR=r=>r==null?"–":pct(r*100,1);
-// winrate = kena TP ÷ pick yang ditutup (TP + SL); return akumulasi = jumlah return pick yang ditutup
+// winrate = kena TP ÷ pick yang ditutup (TP + SL); return rata-rata = rata-rata return pick yang ditutup
 const pickSum=L=>{const c=k=>L.filter(p=>k.includes(p.status)).length,tp=c(["tp1","tp2"]),sl=c(["sl"]),closed=tp+sl;
-  return {n:L.length,tp,sl,closed,open:L.length-closed,wr:closed?tp/closed:null,ret:L.filter(p=>p.status!=="open").reduce((a,p)=>a+(p.ret||0),0)}};
+  return {n:L.length,tp,sl,closed,open:L.length-closed,wr:closed?tp/closed:null,ret:closed?L.filter(p=>p.status!=="open").reduce((a,p)=>a+(p.ret||0),0)/closed:null}};
 const entTxt=p=>int(p.entry)+(p.entry_hi?" – "+int(p.entry_hi):"");
 const pickSt=p=>PST[p.status]+(p.status==="tp1"&&p.tp2?" (menunggu TP2)":"");
 async function loadPicks(force){
@@ -1074,8 +1074,8 @@ function pickPanel(open){
     `<small>${esc(fmtShort(p.date))} · ${esc(p.name||nameOf(p.email)||"")} · Entry ${entTxt(p)} · SL ${int(p.sl)} · TP1 ${int(p.tp1)}${p.tp2?" · TP2 "+int(p.tp2):""}</small>`+
     `<small>${p.last?`Terakhir ${int(p.last)} (${esc(fmtShort(p.last_date))})`:"Belum ada harga penutupan"}${p.hit_date?" · kena "+(p.status==="sl"?"SL":"TP1")+" "+esc(fmtShort(p.hit_date)):""}${p.tp2_date?" · TP2 "+esc(fmtShort(p.tp2_date)):""}${p.status==="tp1"&&p.tp2?" · menunggu TP2":""} · return ${pctR(p.ret)}${p.status==="open"?" (sementara)":""}</small></div>`+
     (PL.me.adm||p.email===me?`<button type="button" class="btn sm" data-pedit="${esc(p.id)}">Ubah</button><button type="button" class="x" data-pdel="${esc(p.id)}" aria-label="Hapus stock pick ${esc(p.code)}">×</button>`:"")+"</div>";
-  const body=form+(L?(L.length?`<p class="muted small" style="margin:0 0 6px">${MON[D(d).getUTCMonth()]}: ${S.n} pick · ${S.tp} kena TP · ${S.sl} kena SL · ${S.open} on going · winrate ${S.wr==null?"–":Math.round(S.wr*100)+"%"} · return ${pctR(S.ret)}</p>`+L.slice().reverse().map(row).join(""):`<p class="muted small" style="margin:0">Belum ada stock pick bulan ini.</p>`):`<p class="muted small" style="margin:0">Memuat harga penutupan…</p>`)+
-    `<p class="muted small" style="margin:8px 0 0">Entry boleh area, mis. 298 - 312 (return dihitung dari harga tengahnya). TP2 boleh kosong. Status dari harga penutupan (EOD) sejak tanggal pick; yang tercapai duluan menentukan. Harga hari ini dipakai setelah 16.30 WIB. Masuk ke ⬇ Laporan.</p>`;
+  const body=form+(L?(L.length?`<p class="muted small" style="margin:0 0 6px">${MON[D(d).getUTCMonth()]}: ${S.n} pick · ${S.tp} kena TP · ${S.sl} kena SL · ${S.open} on going · winrate ${S.wr==null?"–":Math.round(S.wr*100)+"%"} · return rata-rata ${pctR(S.ret)}</p>`+L.slice().reverse().map(row).join(""):`<p class="muted small" style="margin:0">Belum ada stock pick bulan ini.</p>`):`<p class="muted small" style="margin:0">Memuat harga penutupan…</p>`)+
+    `<p class="muted small" style="margin:8px 0 0">Entry boleh area, mis. 298 - 312 (return dihitung dari harga tengahnya). TP2 boleh kosong. TP kena kalau harga tertinggi (high) harian menyentuh target; SL kena kalau harga terendah (low) harian menyentuh SL. Dihitung sejak tanggal pick; yang tercapai duluan menentukan (TP dan SL di hari yang sama = TP). Harga hari ini dipakai setelah 16.30 WIB. Masuk ke ⬇ Laporan.</p>`;
   const h=`📈 Stock pick ${MON[D(d).getUTCMonth()]}`,att=`id="pkBox" data-ed="${esc(DV.pEdit||"")}"`;
   return PL.me.role==="is"||L&&L.some(p=>p.email===me)||DV.pEdit?`<div class="card wabox" ${att}><h3>${h}</h3>${body}</div>`:`<details class="card wabox" ${att}${open?" open":""}><summary>${h}</summary>${body}</details>`;
 }
@@ -1730,12 +1730,12 @@ function waKpis(W){
   return {t:"kpis",h3:"Posting WA Channel",items:[...["insight","stockpick","berita"].map(k=>[WK[k],int(waSum(W,k)),of(k)]),
     ["Total posting",int(tot),`${ppl} orang · ${new Set(W.map(w=>w.date)).size} hari${lain?` · ${lain} lainnya`:""}`]]};
 }
-// hasil stock pick: jumlah, winrate, return akumulasi (SL di harga SL, TP di harga TP1) dibanding IHSG
+// hasil stock pick: jumlah, winrate, return rata-rata (SL di harga SL, TP di harga TP1) dibanding IHSG
 function pickKpis(L,ih){
   const S=pickSum(L);
   return {t:"kpis",h3:"Hasil stock pick",items:[["Stock pick",int(S.n),`${S.tp} kena TP · ${S.sl} kena SL · ${S.open} on going`],
     ["Winrate",S.wr==null?"–":Math.round(S.wr*100)+"%",S.closed?`${S.tp} dari ${S.closed} pick yang ditutup`:"belum ada pick yang ditutup"],
-    ["Return akumulasi",S.closed?pctR(S.ret):"–","SL di harga SL, TP di harga TP1"],["Return IHSG",ih?pctR(ih.ret):"–",ih?`${int(ih.base)} → ${int(ih.last)}`:"harga IHSG tidak tersedia"]]};
+    ["Return rata-rata",S.closed?pctR(S.ret):"–","rata-rata pick yang ditutup · SL di harga SL, TP di harga TP1"],["Return IHSG",ih?pctR(ih.ret):"–",ih?`${int(ih.base)} → ${int(ih.last)}`:"harga IHSG tidak tersedia"]]};
 }
 function pickTable(L){
   return {t:"table",h3:`Stock pick (${L.length})`,cols:[["Tanggal",9],["Kode",7],["Pembuat",12],["Entry",11,1],["SL",7,1],["TP1",7,1],["TP2",7,1],["Terakhir",9,1],["Status",13],["Kena",9],["Return",9,1]],
