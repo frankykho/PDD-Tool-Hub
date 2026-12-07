@@ -869,9 +869,10 @@ assert.ok(m26.every((m, i) => !i || m26[i - 1].date <= m.date), "urut tanggal");
   const sl = pickStatus(P, [{ d: "2026-10-01", c: 1000, h: 1020, l: 990 }, { d: "2026-10-02", c: 980, h: 1000, l: 945 }, { d: "2026-10-03", c: 1150, h: 1150, l: 1100 }]);
   assert.deepEqual([sl.status, sl.hit_date], ["sl", "2026-10-02"], "low menyentuh SL = kena, tidak bisa jadi TP lagi");
   assert.equal(pickStatus(P, [{ d: "2026-10-01", c: 1000, h: 1100, l: 940 }]).status, "tp1", "high >= TP1 dan low <= SL di hari yang sama: TP");
-  // return: SL di harga SL, TP1/TP2 di harga TP1, on going di harga terakhir
+  // return: SL di harga SL, TP1 di harga TP1, TP2 di harga TP2, on going di harga terakhir
   assert.equal(pickReturn({ ...P, status: "sl", last: 900 }), -0.05);
-  assert.equal(pickReturn({ ...P, status: "tp2", last: 1300 }), 0.1);
+  assert.equal(pickReturn({ ...P, status: "tp2", last: 1300 }), 0.2);
+  assert.equal(pickReturn({ ...P, status: "tp1", last: 1150 }), 0.1, "TP1 (menunggu TP2) tetap di harga TP1");
   assert.equal(pickReturn({ ...P, status: "open", last: 1020 }), 0.02);
   assert.equal(pickReturn({ ...P, status: "open", last: null }), null);
   assert.equal(pickReturn({ ...P, entry: 900, entry_hi: 1100, status: "tp1" }), 0.1, "entry rentang: return dari harga tengahnya");
@@ -1365,10 +1366,10 @@ assert.ok(m26.every((m, i) => !i || m26[i - 1].date <= m.date), "urut tanggal");
     assert.equal(picOf({ kind: "konten", owner_email: "a@x" }), "sosmed");
     assert.equal(picOf({ kind: "edukasi", owner_email: "a@x" }), "head_pd");
     assert.match(pg.match(/async function monData\(div\)\{[\s\S]*?\n\}\n/)[0], /const o=picOf\(i\)/); }
-  // stock pick: return rata-rata = jumlah return pick yang ditutup ÷ semua pick (on going dihitung 0)
+  // stock pick: return rata-rata = jumlah return pick yang ditutup ÷ banyaknya pick yang ditutup (TP + SL); on going tidak dihitung
   { const pickSum = eval("(" + pg.match(/const pickSum=(L=>[\s\S]*?\}\});/)[1] + ")");
     const S = pickSum([{ status: "tp1", ret: 0.1 }, { status: "sl", ret: -0.04 }, { status: "tp2", ret: 0.06 }, { status: "open", ret: 0.5 }]);
-    assert.ok(Math.abs(S.ret - 0.03) < 1e-9, "(0,1 - 0,04 + 0,06) / 4 pick"); assert.equal(pickSum([{ status: "open", ret: 0.2 }]).ret, null); }
+    assert.ok(Math.abs(S.ret - 0.04) < 1e-9, "(0,1 - 0,04 + 0,06) / 3 pick yang ditutup"); assert.equal(pickSum([{ status: "open", ret: 0.2 }]).ret, null); }
 }
 
 // Laporan SMS: tren kompetitor (ci_content di FUND_DB) & draf rencana konten AI

@@ -1049,9 +1049,9 @@ async function saveWaUi(){
 // stock pick: entry, SL, TP1, TP2; TP dari harga tertinggi harian, SL dari harga terendah harian sejak pick dibuat, dihitung server saat dibuka
 const PST={open:"On going",sl:"Kena SL",tp1:"Kena TP1",tp2:"Kena TP2"},PCL={open:2,sl:5,tp1:4,tp2:4};
 const pctR=r=>r==null?"–":pct(r*100,1);
-// winrate = kena TP ÷ pick yang ditutup (TP + SL); return rata-rata = jumlah return pick yang ditutup ÷ semua stock pick (on going dihitung 0)
+// winrate = kena TP ÷ pick yang ditutup (TP + SL); return rata-rata = jumlah return pick yang ditutup ÷ banyaknya pick yang ditutup (TP + SL)
 const pickSum=L=>{const c=k=>L.filter(p=>k.includes(p.status)).length,tp=c(["tp1","tp2"]),sl=c(["sl"]),closed=tp+sl;
-  return {n:L.length,tp,sl,closed,open:L.length-closed,wr:closed?tp/closed:null,ret:closed?L.filter(p=>p.status!=="open").reduce((a,p)=>a+(p.ret||0),0)/L.length:null}};
+  return {n:L.length,tp,sl,closed,open:L.length-closed,wr:closed?tp/closed:null,ret:closed?L.filter(p=>p.status!=="open").reduce((a,p)=>a+(p.ret||0),0)/closed:null}};
 const entTxt=p=>int(p.entry)+(p.entry_hi?" – "+int(p.entry_hi):"");
 const pickSt=p=>PST[p.status]+(p.status==="tp1"&&p.tp2?" (menunggu TP2)":"");
 async function loadPicks(force){
@@ -1730,12 +1730,12 @@ function waKpis(W){
   return {t:"kpis",h3:"Posting WA Channel",items:[...["insight","stockpick","berita"].map(k=>[WK[k],int(waSum(W,k)),of(k)]),
     ["Total posting",int(tot),`${ppl} orang · ${new Set(W.map(w=>w.date)).size} hari${lain?` · ${lain} lainnya`:""}`]]};
 }
-// hasil stock pick: jumlah, winrate, return rata-rata (SL di harga SL, TP di harga TP1) dibanding IHSG
+// hasil stock pick: jumlah, winrate, return rata-rata (SL di harga SL, TP1 di harga TP1, TP2 di harga TP2) dibanding IHSG
 function pickKpis(L,ih){
   const S=pickSum(L);
   return {t:"kpis",h3:"Hasil stock pick",items:[["Stock pick",int(S.n),`${S.tp} kena TP · ${S.sl} kena SL · ${S.open} on going`],
     ["Winrate",S.wr==null?"–":Math.round(S.wr*100)+"%",S.closed?`${S.tp} dari ${S.closed} pick yang ditutup`:"belum ada pick yang ditutup"],
-    ["Return rata-rata",S.closed?pctR(S.ret):"–","akumulasi return ÷ semua stock pick · SL di harga SL, TP di harga TP1"],["Return IHSG",ih?pctR(ih.ret):"–",ih?`${int(ih.base)} → ${int(ih.last)}`:"harga IHSG tidak tersedia"]]};
+    ["Return rata-rata",S.closed?pctR(S.ret):"–","akumulasi return ÷ pick yang ditutup (TP + SL) · SL di harga SL, TP1 di harga TP1, TP2 di harga TP2"],["Return IHSG",ih?pctR(ih.ret):"–",ih?`${int(ih.base)} → ${int(ih.last)}`:"harga IHSG tidak tersedia"]]};
 }
 function pickTable(L){
   return {t:"table",h3:`Stock pick (${L.length})`,cols:[["Tanggal",9],["Kode",7],["Pembuat",12],["Entry",11,1],["SL",7,1],["TP1",7,1],["TP2",7,1],["Terakhir",9,1],["Status",13],["Kena",9],["Return",9,1]],

@@ -1459,9 +1459,9 @@ export function pickStatus(p, bars) {
   }
   return { status, hit_date, tp2_date, last, last_date };
 }
-/** Return pick: kena SL di harga SL, kena TP1/TP2 di harga TP1, on going di harga terakhir (sementara); entry area dihitung dari harga tengahnya. */
+/** Return pick: kena SL di harga SL, kena TP1 di harga TP1, kena TP2 di harga TP2, on going di harga terakhir (sementara); entry area dihitung dari harga tengahnya. */
 export function pickReturn(p) {
-  const out = p.status === "sl" ? p.sl : p.status === "open" ? p.last : p.tp1, e = (p.entry + (p.entry_hi || p.entry)) / 2;
+  const out = p.status === "sl" ? p.sl : p.status === "open" ? p.last : p.status === "tp2" ? p.tp2 : p.tp1, e = (p.entry + (p.entry_hi || p.entry)) / 2;
   return out ? (out - e) / e : null;
 }
 /** Tanggal EOD terbaru yang sudah final: harga penutupan hari ini baru dipakai setelah 16.30 WIB. */
