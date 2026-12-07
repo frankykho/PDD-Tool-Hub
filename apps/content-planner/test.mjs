@@ -1348,6 +1348,12 @@ assert.ok(m26.every((m, i) => !i || m26[i - 1].date <= m.date), "urut tanggal");
   // postingan otomatis tidak ikut Laporan Kegiatan & Monthly Report
   assert.match(pg.match(/async function repData\(\)\{[\s\S]*?\n\}\n/)[0], /!i\.auto/);
   assert.match(pg.match(/async function monData\(div\)\{[\s\S]*?\n\}\n/)[0], /!i\.auto/);
+  // Monthly Report: konten sosmed masuk ke bagian Social Media Specialist, bukan ke role orang yang mencatat / menarik datanya
+  { const kindOf = (i) => i.kind, roleOf = (e) => ({ "a@x": "head_pd", "s@x": "sosmed" })[e] || "", PL = { roles: { sosmed: "SMS", head_pd: "Head" } };
+    const picOf = eval("(" + pg.match(/const picOf=(i=>[^;]+);/)[1] + ")");
+    assert.equal(picOf({ kind: "konten", owner_email: "a@x" }), "sosmed");
+    assert.equal(picOf({ kind: "edukasi", owner_email: "a@x" }), "head_pd");
+    assert.match(pg.match(/async function monData\(div\)\{[\s\S]*?\n\}\n/)[0], /const o=picOf\(i\)/); }
 }
 
 // Laporan SMS: tren kompetitor (ci_content di FUND_DB) & draf rencana konten AI

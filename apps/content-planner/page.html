@@ -1904,7 +1904,7 @@ async function monData(div){
   // catatan lama yang isinya hanya tanda ("-") tanpa catatan/kegiatan/tautan tidak ikut laporan
   logs.filter(l=>/[\p{L}\p{N}]/u.test(l.text)||l.note||l.item_id||l.link).forEach(l=>{const k=teamOf(l.job,l.email);if(!inT(k))return;const t=team(k);t.logs.push(l);if(!t.members.has(l.email))t.members.set(l.email,l.name||nameOf(l.email)||l.email)});
   // kegiatan masuk ke role PIC-nya; kegiatan yang butuh visual juga ke role desainernya
-  its.forEach(i=>{const ks=new Set();const o=roleOf(i.owner_email);if(o)ks.add(o);const d=i.d_need&&roleOf(i.d_who);if(d)ks.add(d);ks.forEach(k=>{const r=PL.roles[k]?k:"lain";if(inT(r))team(r).items.push(i)})});
+  its.forEach(i=>{const ks=new Set();const o=picOf(i);if(o)ks.add(o);const d=i.d_need&&roleOf(i.d_who);if(d)ks.add(d);ks.forEach(k=>{const r=PL.roles[k]?k:"lain";if(inT(r))team(r).items.push(i)})});
   const teams=Object.values(T).filter(t=>t.logs.length||t.items.length||t.wa.length||t.picks.length).sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key));
   if(!teams.length)throw new Error(`Belum ada aktivitas atau kegiatan kalender ${tk==="-"?"dari role tanpa tim":"tim "+teamName(tk)} pada periode ini.`);
   const month=from.endsWith("-01")&&to===monthEnd(from),f=D(from);
@@ -1912,7 +1912,9 @@ async function monData(div){
   return {from,to,per,month,div,teams,ihsg:pk&&pk.ihsg,logs:logs.filter(l=>inT(teamOf(l.job,l.email)))};
 }
 // tahap kegiatan bagi tim k: tim PIC menurut status kegiatan, tim desainer menurut status visualnya (k kosong = ringkasan semua tim)
-const mrOwn=(i,k)=>!k||roleOf(i.owner_email)===k||!i.d_need;
+// role penanggung jawab di Monthly Report: konten sosmed selalu milik Social Media Specialist, walau datanya ditarik / dicatat orang lain
+const picOf=i=>kindOf(i)==="konten"&&PL.roles.sosmed?"sosmed":roleOf(i.owner_email);
+const mrOwn=(i,k)=>!k||picOf(i)===k||!i.d_need;
 const mrStage=(i,k)=>mrOwn(i,k)?stageOf(i):dStage(i);
 // aktivitas sama (teks + kegiatan terkait) digabung: status & link dari yang terbaru, catatan berbeda disambung
 function actRows(L){
