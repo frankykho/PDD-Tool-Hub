@@ -1365,10 +1365,10 @@ assert.ok(m26.every((m, i) => !i || m26[i - 1].date <= m.date), "urut tanggal");
     assert.equal(picOf({ kind: "konten", owner_email: "a@x" }), "sosmed");
     assert.equal(picOf({ kind: "edukasi", owner_email: "a@x" }), "head_pd");
     assert.match(pg.match(/async function monData\(div\)\{[\s\S]*?\n\}\n/)[0], /const o=picOf\(i\)/); }
-  // stock pick: return = rata-rata pick yang ditutup (bukan dijumlah); pick on going tidak dihitung
+  // stock pick: return rata-rata = jumlah return pick yang ditutup ÷ semua pick (on going dihitung 0)
   { const pickSum = eval("(" + pg.match(/const pickSum=(L=>[\s\S]*?\}\});/)[1] + ")");
     const S = pickSum([{ status: "tp1", ret: 0.1 }, { status: "sl", ret: -0.04 }, { status: "tp2", ret: 0.06 }, { status: "open", ret: 0.5 }]);
-    assert.ok(Math.abs(S.ret - 0.04) < 1e-9, "rata-rata (0,1 - 0,04 + 0,06) / 3"); assert.equal(pickSum([{ status: "open", ret: 0.2 }]).ret, null); }
+    assert.ok(Math.abs(S.ret - 0.03) < 1e-9, "(0,1 - 0,04 + 0,06) / 4 pick"); assert.equal(pickSum([{ status: "open", ret: 0.2 }]).ret, null); }
 }
 
 // Laporan SMS: tren kompetitor (ci_content di FUND_DB) & draf rencana konten AI
