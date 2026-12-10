@@ -6,6 +6,7 @@ import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { checkCopy, complianceScript, PLATFORMS, OJK_RULES, mergeOjk } from "../../shared/compliance.js";
+import { pickImages } from "../../shared/ai.js";
 
 registerHooks({
   load(url, ctx, next) {
@@ -49,6 +50,11 @@ assert.equal(checkCopy("#a #b halo").tags, 2);
 // izin OJK hanya untuk teks panjang
 assert.ok(ids("z".repeat(250)).includes("izin"));
 assert.ok(!ids("z".repeat(250), { license: false }).includes("izin"));
+/* ---------- aiVision: gambar untuk Workers AI (model kecil) dipangkas merata ---------- */
+const nums = [...Array(10).keys()];
+assert.deepEqual(pickImages(nums, 4), [0, 3, 6, 9]);
+assert.deepEqual(pickImages(nums.slice(0, 3), 4), [0, 1, 2]);
+assert.deepEqual(pickImages([7], 4), [7]);
 /* ---------- PADK 37/2025 & POJK 22/2023 ---------- */
 assert.ok(ids("Satu-satunya reksa dana syariah").includes("superlatif"));
 assert.ok(ids("Aplikasi investasi top").includes("superlatif"));

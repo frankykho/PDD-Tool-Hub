@@ -73,7 +73,13 @@ async function groq(env, system, user, maxTokens, opts = {}) {
 /** Baca gambar (mis. screenshot): images = [{ mime, b64 }]. Urutan: Claude (ANTHROPIC_API_KEY) -> Gemini (GEMINI_API_KEY)
  *  -> Workers AI (model vision). Groq tidak dipakai untuk gambar. Hasil { text, model }; semua gagal = AiError. */
 export const VISION_MODELS = ['@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/google/gemma-3-12b-it'];
-export async function aiVision(env, system, text, images, maxTokens, model = env.CLAUDE_MODEL || 'claude-sonnet-5-5') {
+/** Paling banyak n gambar: pertama, terakhir, dan sisanya merata di antaranya (urutan tetap). */
+export function pickImages(images, n) {
+  if (images.length <= n) return images;
+  return [...new Set(Array.from({ length: n }, (_, i) => Math.round(i * (images.length - 1) / (n - 1))))].map((i) => images[i]);
+}
+// opts: json = Gemini menjawab JSON murni; localMax = batas gambar untuk Workers AI (model kecil, mudah gagal dengan banyak gambar)
+export async function aiVision(env, system, text, images, maxTokens, model = env.CLAUDE_MODEL || 'claude-sonnet-5-5', opts = {}) {
   if (env.ANTHROPIC_API_KEY) {
     const content = [...images.map((im) => ({ type: 'image', source: { type: 'base64', media_type: im.mime, data: im.b64 } })), { type: 'text', text }];
     const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
@@ -90,7 +96,7 @@ export async function aiVision(env, system, text, images, maxTokens, model = env
           headers: { 'x-goog-api-key': env.GEMINI_API_KEY, 'content-type': 'application/json' },
           body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] },
             contents: [{ role: 'user', parts: [...images.map((im) => ({ inline_data: { mime_type: im.mime, data: im.b64 } })), { text }] }],
-            generationConfig: { maxOutputTokens: maxTokens + 4000, temperature: 0.2 } }), signal: AbortSignal.timeout(90000) });
+            generationConfig: { maxOutputTokens: maxTokens + 4000, temperature: 0.2, ...(opts.json ? { responseMimeType: 'application/json' } : {}) } }), signal: AbortSignal.timeout(90000) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) { errs.push(`${m}: ${(j.error && (j.error.status || j.error.message)) || 'HTTP ' + r.status}`); continue; }
         const c = (j.candidates || [])[0] || {};
@@ -101,7 +107,7 @@ export async function aiVision(env, system, text, images, maxTokens, model = env
     }
   }
   if (!env.AI) throw new AiError('AI pembaca gambar tidak tersedia: ' + (errs.join('; ') || 'tidak ada key/binding AI'));
-  const content = [{ type: 'text', text }, ...images.map((im) => ({ type: 'image_url', image_url: { url: `data:${im.mime};base64,${im.b64}` } }))];
+  const content = [{ type: 'text', text }, ...(opts.localMax ? pickImages(images, opts.localMax) : images).map((im) => ({ type: 'image_url', image_url: { url: `data:${im.mime};base64,${im.b64}` } }))];
   for (const m of VISION_MODELS) {
     try {
       const out = cleanAi(pickText(await env.AI.run(m, { messages: [{ role: 'system', content: system }, { role: 'user', content }], max_tokens: maxTokens })));
