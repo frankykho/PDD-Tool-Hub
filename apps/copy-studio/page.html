@@ -65,6 +65,15 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
 .lv{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;margin-right:6px}
 .error .lv{color:var(--err)}.warn .lv{color:var(--warn)}.info .lv{color:var(--info)}
 .issue q{font-style:italic;color:var(--t2)}
+.issue .where{font-weight:700;margin-right:6px}
+.issue .ref{display:block;color:var(--t2);font-size:11.5px;margin-top:3px}
+.issue .rec{display:flex;gap:8px;align-items:flex-start;margin-top:6px;padding:6px 8px;border-radius:8px;background:var(--bg)}
+.issue .rec span{flex:1;white-space:pre-wrap}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px}
+.thumbs figure{position:relative;margin:0;width:72px}
+.thumbs img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block}
+.thumbs figcaption{font-size:11px;color:var(--t2);text-align:center}
+.thumbs button{position:absolute;top:2px;right:2px;padding:0 6px;line-height:18px}
 .ok{background:var(--g2);color:var(--g);border-radius:10px;padding:8px 10px;font-weight:600;font-size:13px}
 .hl{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:10px;font-size:13px;max-height:260px;overflow:auto}
 .hl mark{border-radius:3px;padding:0 1px;color:inherit}
@@ -152,21 +161,30 @@ html[data-theme] #toast{border-radius:var(--hg-r);box-shadow:var(--hg-shadow-lg)
         <div class="meter" id="ckMeter"><i></i></div>
         <div class="count" id="ckCount"></div>
       </div>
+      <div class="stack">
+        <label class="grow">Lampiran visual (opsional): gambar carousel (maks. 10, urut nama file) atau satu video (maks. 10 menit)<span class="fpick"><input type="file" id="ckMedia" accept="image/jpeg,image/png,image/webp,video/*" multiple class="fin"><span class="btn" aria-hidden="true">Pilih gambar atau video</span><span class="muted small fname">Belum ada berkas dipilih</span></span></label>
+        <div class="thumbs" id="ckThumbs" hidden></div>
+      </div>
       <div class="row">
-        <button class="btn pri" id="ckFix" type="button">Perbaiki dengan AI</button>
+        <button class="btn pri" id="ckAi" type="button">Cek dengan AI</button>
         <button class="btn" id="ckCopy" type="button">Salin</button>
         <button class="btn" id="ckClear" type="button">Kosongkan</button>
       </div>
+      <div id="ckProg" class="stack" hidden><div class="prog"><i></i></div><span class="muted small" id="ckStat"></span></div>
       <div id="ckFixBox" class="stack" hidden>
-        <h3 style="margin:0">Usulan perbaikan AI</h3>
+        <h3 style="margin:0">Caption versi perbaikan</h3>
         <div class="hl" id="ckFixText" translate="no"></div>
         <div class="row"><button class="btn pri sm" id="ckFixUse" type="button">Pakai teks ini</button><span class="muted small" id="ckFixInfo"></span></div>
       </div>
     </div>
     <div class="card stack">
-      <div><h2>Hasil cek</h2><p class="muted small" style="margin:0">Saran otomatis menurut aturan iklan produk investasi dan panduan gaya tim. Review compliance tetap berlaku.</p></div>
+      <div><h2>Hasil cek</h2><p class="muted small" style="margin:0">Saran otomatis menurut POJK 22/2023 dan PADK 37/PADK.08/2025. Bukan pengganti review Compliance.</p></div>
+      <div id="ckType" class="fold" hidden><b>Jenis konten</b><span></span></div>
+      <p class="muted small" id="ckNote" style="margin:0" hidden></p>
       <div id="ckFold" class="fold" hidden><b>Terlihat sebelum "lainnya"</b><span translate="no"></span></div>
       <ul class="issues" id="ckIssues"></ul>
+      <div class="row" id="ckHidRow" hidden><span class="muted small" id="ckHidTxt"></span><button class="btn sm" id="ckHidBtn" type="button" aria-expanded="false">Tampilkan</button></div>
+      <ul class="issues" id="ckHidden" hidden></ul>
       <div><h3>Penanda di teks</h3><div class="hl" id="ckHl" translate="no"></div></div>
     </div>
   </section>
@@ -444,7 +462,7 @@ html[data-theme] #toast{border-radius:var(--hg-r);box-shadow:var(--hg-shadow-lg)
   /* ---------- panduan per menu: [untuk apa, langkah, tips] ---------- */
   var GUIDE = {
     cek: ["Memeriksa caption, teks push notif, atau subject email sebelum terbit: batas karakter tiap platform, jumlah hashtag, kalimat yang dilarang untuk produk investasi, dan ejaan sesuai glosarium tim.",
-      ["Pilih <b>Platform</b> tempat teks akan tayang (batas karakternya ikut berubah).", "Tempel atau ketik teks. Hasil cek muncul langsung di kanan (di HP: di bawah).", "Baca daftar <b>Hasil cek</b>: <b>Perbaiki</b> = wajib diubah, <b>Periksa</b> = cek ulang, <b>Saran</b> = sebaiknya ditambah. Klik satu baris untuk menandai kata itu di teks.", "Pakai <b>+ Izin & disclaimer</b> / <b>+ Hashtag brand</b> untuk menambah teks baku dari profil.", "Kalau masih ada catatan, klik <b>Perbaiki dengan AI</b>, baca usulannya, lalu <b>Pakai teks ini</b> bila sesuai.", "Klik <b>Salin</b> dan tempel ke Instagram/WhatsApp/aplikasi."],
+      ["Pilih <b>Platform</b> tempat teks akan tayang (batas karakternya ikut berubah).", "Tempel atau ketik teks. Hasil cek muncul langsung di kanan (di HP: di bawah).", "Baca daftar <b>Hasil cek</b>: <b>Kemungkinan melanggar</b> = sebaiknya diubah, <b>Perlu dicek</b> = cek ulang, <b>Saran</b> = sebaiknya ditambah. Klik satu baris untuk menandai kata itu di teks.", "Pakai <b>+ Izin & disclaimer</b> / <b>+ Hashtag brand</b> untuk menambah teks baku dari profil.", "Lampirkan gambar carousel atau video bila ada, lalu klik <b>Cek dengan AI</b>: setiap temuan menyebut lokasi, acuan pasal POJK 22/PADK 37, dan rekomendasi. Pakai <b>Caption versi perbaikan</b> bila sesuai.", "Klik <b>Salin</b> dan tempel ke Instagram/WhatsApp/aplikasi."],
       ["Kotak “Terlihat sebelum lainnya” menunjukkan bagian caption yang terbaca tanpa diklik: taruh pesan utama di situ.", "Kode produk sendiri (mis. ETF di profil) boleh disebut bersama kata “beli”; kode saham lain akan ditandai.", "Cek ini alat bantu, bukan pengganti review compliance."]],
     ab: ["Membuat beberapa versi judul, subject email, kalimat pembuka (hook), atau ajakan (CTA) dengan sudut berbeda untuk diuji mana yang paling efektif.",
       ["Pilih <b>Jenis</b> teks dan <b>Platform</b>.", "Pilih <b>Jumlah</b> variasi (3, 5, atau 8).", "Pilih <b>Nada</b>, lalu tulis <b>Brief</b>: produk/topik, target pembaca, dan pesan utama.", "Klik <b>Buat variasi</b>. Tiap versi memakai formula copywriting berbeda (label di atasnya: pertanyaan, angka spesifik, mitos vs fakta, PAS, dll.), lengkap dengan alasan kenapa versi itu bisa menang, dan status cek.", "<b>Salin</b> versi yang dipilih, atau <b>Cek</b> untuk membukanya di Cek Caption. <b>Salin semua</b> untuk dikirim ke atasan/tim."],
@@ -515,24 +533,37 @@ html[data-theme] #toast{border-radius:var(--hg-r);box-shadow:var(--hg-shadow-lg)
   /* ---------- CEK CAPTION ---------- */
   platOptions($("ckPlat"), null, "ig");
   try { var d = localStorage.getItem("cs_draft"); if (d) $("ckText").value = d; } catch (e) {}
+  var LV = { error: "Kemungkinan melanggar", warn: "Perlu dicek", info: "Saran" }, aiRes = null, aiFor = "", media = { imgs: [], video: null }, thumbUrls = [];
+  function issueHtml(i, n) {
+    return '<li class="issue ' + i.level + '" data-n="' + n + '"><span class="lv">' + LV[i.level] + "</span>" + (i.where ? '<span class="where">' + esc(i.where) + "</span>" : "") + esc(i.msg) +
+      (i.quote ? ' <q translate="no">' + esc(i.quote) + "</q>" : "") + (i.ref ? '<small class="ref">Acuan: ' + esc(i.ref) + "</small>" : "") +
+      (i.fix ? '<div class="rec"><span translate="no">' + esc(i.fix) + '</span><button class="btn sm" type="button" data-copy="1">Salin</button></div>' : "") + "</li>";
+  }
+  function setNote(list) { var t = (list || []).filter(Boolean).join(" "); $("ckNote").textContent = t; $("ckNote").hidden = !t; }
+  $("ckHidBtn").onclick = function () { var h = $("ckHidden"); h.hidden = !h.hidden; this.setAttribute("aria-expanded", String(!h.hidden)); this.textContent = h.hidden ? "Tampilkan" : "Sembunyikan"; };
   function runCheck() {
     var text = $("ckText").value, plat = $("ckPlat").value, r = check(text, plat);
     try { localStorage.setItem("cs_draft", text); } catch (e) {}
     var m = $("ckMeter"); m.classList.toggle("over", r.len > r.max); m.firstChild.style.width = Math.min(100, r.max ? r.len / r.max * 100 : 0) + "%";
     $("ckCount").innerHTML = '<span><b class="' + (r.len > r.max ? "bad" : "") + '">' + r.len + "</b> / " + r.max + " karakter</span>" + (r.rec ? "<span>disarankan ≤ " + r.rec + "</span>" : "") + "<span><b>" + r.tags + "</b> hashtag</span><span><b>" + (text.trim() ? text.trim().split(/\s+/).length : 0) + "</b> kata</span>";
     var f = $("ckFold"); f.hidden = !(r.fold && text.length > r.fold); f.querySelector("span").textContent = r.preview + "…";
-    var ul = $("ckIssues");
-    if (!text.trim()) { ul.innerHTML = '<li class="muted small">Tulis atau tempel teks untuk mulai.</li>'; $("ckHl").innerHTML = ""; return r; }
-    ul.innerHTML = r.issues.length ? r.issues.map(function (i, n) {
-      var lv = { error: "Perbaiki", warn: "Periksa", info: "Saran" }[i.level];
-      return '<li class="issue ' + i.level + '" data-n="' + n + '"><span class="lv">' + lv + "</span>" + esc(i.msg) + (i.match && i.at >= 0 ? ' <q translate="no">' + esc(i.match) + "</q>" : "") + "</li>";
-    }).join("") : '<li class="ok">Tidak ada masalah yang terdeteksi.</li>';
+    if (aiRes && text !== aiFor) { aiRes = null; $("ckType").hidden = true; setNote(["Caption berubah. Klik Cek dengan AI lagi."]); }
+    var ul = $("ckIssues"), mg = C.merge(r.issues, aiRes), items = mg.list;
+    if (!text.trim() && !aiRes) { ul.innerHTML = '<li class="muted small">Tulis atau tempel teks untuk mulai.</li>'; $("ckHl").innerHTML = ""; $("ckHidRow").hidden = $("ckHidden").hidden = true; return r; }
+    ul.innerHTML = items.length ? items.map(issueHtml).join("") : '<li class="ok">Tidak ada masalah yang terdeteksi.</li>';
     ul.onclick = function (e) {
-      var li = e.target.closest(".issue"); if (!li) return; var i = r.issues[+li.dataset.n]; if (!i || i.at < 0) return;
+      var li = e.target.closest(".issue"); if (!li) return; var i = items[+li.dataset.n]; if (!i) return;
+      if (e.target.closest("[data-copy]")) return copy(i.fix);
+      if (i.at < 0) return;
       var ta = $("ckText"); ta.focus(); ta.setSelectionRange(i.at, i.at + i.match.length);
     };
+    // catatan yang disembunyikan putusan AI (konten edukasi / izin ada di visual / temuan kembar) tetap bisa dibuka
+    $("ckHidRow").hidden = !mg.hidden.length;
+    $("ckHidTxt").textContent = mg.hidden.length + " catatan daftar kata disembunyikan karena putusan AI (konten edukasi, izin ada di visual, atau sudah dibahas AI).";
+    $("ckHidden").innerHTML = mg.hidden.map(issueHtml).join("");
+    if (!mg.hidden.length) { $("ckHidden").hidden = true; $("ckHidBtn").setAttribute("aria-expanded", "false"); }
     // penanda: urutkan menurut posisi, lewati yang tumpang tindih
-    var marks = r.issues.filter(function (i) { return i.at >= 0 && i.match; }).sort(function (a, b) { return a.at - b.at; }), out = "", pos = 0;
+    var marks = items.filter(function (i) { return i.at >= 0 && i.match; }).sort(function (a, b) { return a.at - b.at; }), out = "", pos = 0;
     marks.forEach(function (i) { var at = text.indexOf(i.match, i.at) === i.at ? i.at : text.indexOf(i.match); if (at < pos || at < 0) return; out += esc(text.slice(pos, at)) + '<mark class="' + i.level + '">' + esc(text.substr(at, i.match.length)) + "</mark>"; pos = at + i.match.length; });
     $("ckHl").innerHTML = out + esc(text.slice(pos));
     return r;
@@ -541,7 +572,7 @@ html[data-theme] #toast{border-radius:var(--hg-r);box-shadow:var(--hg-shadow-lg)
   $("ckPlat").addEventListener("change", runCheck);
   runCheck();
   $("ckCopy").onclick = function () { copy($("ckText").value); };
-  $("ckClear").onclick = function () { $("ckText").value = ""; $("ckFixBox").hidden = true; runCheck(); };
+  $("ckClear").onclick = function () { $("ckText").value = ""; $("ckFixBox").hidden = true; aiRes = null; $("ckType").hidden = true; setNote([]); clearMedia(); runCheck(); };
   var B = CS.brand || {};
   // versi disclaimer dari Brand Kit (kalau sudah pernah dikirim); kalau belum, teks izin & disclaimer dari profil
   var DV = Array.isArray(B.versions) ? B.versions : null;
@@ -559,17 +590,94 @@ html[data-theme] #toast{border-radius:var(--hg-r);box-shadow:var(--hg-shadow-lg)
     var m = $("ckDiscMenu"); m.hidden = !m.hidden; this.setAttribute("aria-expanded", String(!m.hidden));
   };
   $("ckAddTags").onclick = function () { var ta = $("ckText"); ta.value = ta.value.replace(/\s+$/, "") + "\n\n" + B.hashtags; runCheck(); };
+  /* Lampiran visual: gambar carousel (urut nama file) atau satu video */
+  function renderThumbs() {
+    thumbUrls.forEach(function (u) { URL.revokeObjectURL(u); }); thumbUrls = [];
+    var box = $("ckThumbs"), v = media.video;
+    box.hidden = !media.imgs.length && !v;
+    box.innerHTML = v ? '<span class="muted small" translate="no">' + esc(v.name) + "</span>" : media.imgs.map(function (fl, n) {
+      var u = URL.createObjectURL(fl); thumbUrls.push(u);
+      return '<figure><img src="' + u + '" alt="Slide ' + (n + 1) + '"><button class="btn sm" type="button" data-rm="' + n + '" aria-label="Hapus slide ' + (n + 1) + '">×</button><figcaption>Slide ' + (n + 1) + "</figcaption></figure>";
+    }).join("");
+    var nm = $("ckMedia").parentNode.querySelector(".fname");
+    nm.textContent = v ? v.name : media.imgs.length ? media.imgs.length + " gambar" : "Belum ada berkas dipilih";
+  }
+  function clearMedia() { media = { imgs: [], video: null }; $("ckMedia").value = ""; renderThumbs(); }
+  $("ckMedia").addEventListener("change", function () {
+    var fl = Array.prototype.slice.call(this.files || []), imgs = fl.filter(function (x) { return /^image\//.test(x.type); }), vids = fl.filter(function (x) { return /^video\//.test(x.type); });
+    if ((imgs.length && vids.length) || vids.length > 1) { toast("Pilih gambar carousel atau satu video, jangan keduanya."); return clearMedia(); }
+    if (imgs.length > 10) { toast("Maks. 10 gambar"); return clearMedia(); }
+    imgs.sort(function (x, y) { return x.name.localeCompare(y.name, undefined, { numeric: true }); });
+    media = { imgs: imgs, video: vids[0] || null }; aiRes = null; $("ckType").hidden = true; setNote([]); renderThumbs(); runCheck();
+  });
+  $("ckThumbs").addEventListener("click", function (e) { var b = e.target.closest("[data-rm]"); if (!b) return; media.imgs.splice(+b.dataset.rm, 1); aiRes = null; $("ckType").hidden = true; renderThumbs(); runCheck(); });
+  function canvasB64(c, q) { return new Promise(function (ok, no) { c.toBlob(function (bl) { bl ? b64(bl).then(ok, no) : no(new Error("Gambar gagal diproses.")); }, "image/jpeg", q); }); }
+  /** Gambar -> JPEG sisi terpanjang max px (latar putih untuk PNG transparan). */
+  function shrink(fl, max, q) {
+    return createImageBitmap(fl).then(function (bm) {
+      var k = Math.min(1, max / Math.max(bm.width, bm.height)), c = document.createElement("canvas"), x = c.getContext("2d");
+      c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(bm, 0, 0, c.width, c.height);
+      if (bm.close) bm.close();
+      return canvasB64(c, q).then(function (d) { return { mime: "image/jpeg", b64: d }; });
+    }, function () { throw new Error(fl.name + ": gambar tidak bisa dibaca."); });
+  }
+  /** 8 cuplikan merata + 0,5 detik sebelum akhir (kalimat izin sering di akhir), sisi terpanjang 1024 px. */
+  function grabFrames(fl) {
+    return new Promise(function (ok, no) {
+      var v = document.createElement("video"), url = URL.createObjectURL(fl), frames = [], times = [], k = 0, timer, done = false;
+      function stop() { done = true; clearTimeout(timer); v.removeAttribute("src"); v.load(); URL.revokeObjectURL(url); }
+      function fail(msg) { if (done) return; stop(); no(new Error(msg || "Format video tidak bisa dibaca browser. Ekspor ulang ke MP4 (H.264).")); }
+      function arm() { clearTimeout(timer); timer = setTimeout(function () { fail(); }, 15000); }
+      function next() { if (k >= times.length) { var d = v.duration; stop(); return ok({ duration: d, frames: frames }); } arm(); v.currentTime = times[k++]; }
+      v.muted = true; v.preload = "auto"; v.playsInline = true;
+      v.onerror = function () { fail(); };
+      v.onloadedmetadata = function () {
+        var d = v.duration;
+        if (!isFinite(d) || d <= 0 || !v.videoWidth) return fail();
+        if (d > 600) return fail("Durasi video maks. 10 menit.");
+        for (var i = 0; i < 8; i++) times.push((i + 0.5) * d / 8);
+        times.push(Math.max(0, d - 0.5)); next();
+      };
+      v.onseeked = function () {
+        if (done) return;
+        var s = Math.min(1, 1024 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement("canvas");
+        c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s); c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+        canvasB64(c, 0.82).then(function (d) { frames.push({ t: v.currentTime, mime: "image/jpeg", b64: d }); next(); }, function (e) { fail(e.message); });
+      };
+      arm(); v.src = url;
+    });
+  }
   var fixed = "";
-  $("ckFix").onclick = function () {
-    var text = $("ckText").value, plat = $("ckPlat").value, r = check(text, plat), btn = this;
-    if (!text.trim()) return toast("Isi teksnya dulu");
-    busy(btn, true, "Memperbaiki…");
-    api("/api/ai", { kind: "fix", text: text, platform: plat, issues: r.issues.filter(function (i) { return i.level !== "info" || i.id === "risiko"; }).map(function (i) { return i.msg + (i.match ? " (" + i.match + ")" : ""); }) })
-      .then(function (j) {
-        fixed = j.result.text || ""; var r2 = check(fixed, plat);
-        $("ckFixText").textContent = fixed; $("ckFixBox").hidden = !fixed;
-        $("ckFixInfo").textContent = r2.issues.filter(function (i) { return i.level !== "info"; }).length + " catatan tersisa · " + j.model;
-      }).catch(function (e) { toast(e.message); }).then(function () { busy(btn, false); });
+  $("ckAi").onclick = function () {
+    var text = $("ckText").value, plat = $("ckPlat").value, btn = this, notes = [];
+    if (!text.trim() && !media.imgs.length && !media.video) return toast("Isi caption atau lampirkan gambar/video dulu");
+    var prog = $("ckProg"), bar = prog.querySelector("i"), stat = $("ckStat"), st = function (t, p) { stat.textContent = t; if (p != null) bar.style.width = p + "%"; };
+    busy(btn, true, "Memeriksa…"); prog.hidden = false; st("Menyiapkan…", 0);
+    var prep;
+    if (media.video) {
+      var vf = media.video, vid;
+      prep = (st("Mengambil cuplikan…", 5), grabFrames(vf)).then(function (g) {
+        vid = g; st("Mengambil suara video…", 20);
+        return transcribe(vf, 600, "id", function (d, n) { st("Mengambil suara video… " + d + "/" + n + " potongan", 20 + (n ? d / n * 60 : 60)); })
+          .catch(function (e) { if (!e || !e.noAudio) throw e; notes.push("Video tidak punya suara; hanya gambar yang dicek."); return []; });
+      }).then(function (segs) {
+        notes.push("Video dicek dari suara dan beberapa cuplikan gambar. Teks yang tampil sekilas bisa terlewat.");
+        return { caption: text, platform: plat, video: { duration: vid.duration, frames: vid.frames, transcript: segs.map(function (x) { return { t: x.start, text: x.text }; }) } };
+      });
+    } else if (media.imgs.length) {
+      st("Menyiapkan gambar…", 10);
+      prep = Promise.all(media.imgs.map(function (fl) { return shrink(fl, 1280, 0.82); })).then(function (imgs) { return { caption: text, platform: plat, images: imgs }; });
+    } else prep = Promise.resolve({ caption: text, platform: plat });
+    prep.then(function (body) { st("AI memeriksa…", 85); return api("/api/ojk", body); }).then(function (j) {
+      var res = j.result; aiRes = res; aiFor = text;
+      var ty = $("ckType"); ty.hidden = false;
+      ty.querySelector("span").textContent = (res.type === "edukasi" ? "Edukasi (dikecualikan dari aturan iklan, PADK 37 II.C.5)" : "Iklan") + (res.typeReason ? ". " + res.typeReason : "");
+      setNote([j.note].concat(notes));
+      fixed = res.caption && res.caption !== text ? res.caption : "";
+      $("ckFixText").textContent = fixed; $("ckFixBox").hidden = !fixed;
+      $("ckFixInfo").textContent = j.model || "";
+      runCheck(); st("Selesai.", 100);
+    }).catch(function (e) { toast(e.message); st("Gagal: " + e.message); }).then(function () { busy(btn, false); setTimeout(function () { prog.hidden = true; }, 1500); });
   };
   $("ckFixUse").onclick = function () { $("ckText").value = fixed; $("ckFixBox").hidden = true; runCheck(); };
 
@@ -972,17 +1080,14 @@ html[data-theme] #toast{border-radius:var(--hg-r);box-shadow:var(--hg-shadow-lg)
   var editT;
   $("sbCues").addEventListener("input", function (e) { var n = e.target.dataset.n; if (n == null) return; cues[+n].text = e.target.value; clearTimeout(editT); editT = setTimeout(refreshTrack, 600); });
   $("sbCues").addEventListener("click", function (e) { var t = e.target.closest(".tm"); if (!t) return; var m = $("sbVideo").hidden ? $("sbAudio") : $("sbVideo"); m.currentTime = cues[+t.dataset.n].start; m.play().catch(function () {}); });
-  $("sbGo").onclick = function () {
-    var file = $("sbFile").files[0], btn = this; if (!file) return;
-    var max = Math.min(60, Math.max(20, +$("sbMax").value || 42)), lang = $("sbLang").value;
-    busy(btn, true, "Memproses…"); $("sbProg").hidden = false; $("sbRes").hidden = true;
-    var bar = $("sbProg").querySelector("i"), stat = $("sbStat"); bar.style.width = "0";
-    stat.textContent = "Membaca suara dari berkas…";
-    file.arrayBuffer().then(function (buf) {
+  /** Suara berkas -> potongan WAV 16 kHz ±20 detik -> Whisper (/api/transcribe). onProg(selesai, total). Hasil segmen urut waktu. */
+  function transcribe(file, maxSec, lang, onProg) {
+    return file.arrayBuffer().then(function (buf) {
       var Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx();
-      return new Promise(function (ok, no) { ctx.decodeAudioData(buf, ok, no); }).then(function (ab) { try { ctx.close(); } catch (e) {} return ab; });
+      // gagal decode = tidak ada trek suara yang bisa dibaca (noAudio: tab Cek tetap lanjut dengan cuplikan gambar)
+      return new Promise(function (ok, no) { ctx.decodeAudioData(buf, ok, function () { var x = new Error("berkas tidak bisa dibaca browser ini (coba MP4/M4A/MP3)."); x.noAudio = true; no(x); }); }).then(function (ab) { try { ctx.close(); } catch (e) {} return ab; });
     }).then(function (ab) {
-      if (ab.duration > 15 * 60) throw new Error("Durasi maks. 15 menit.");
+      if (ab.duration > maxSec) throw new Error("Durasi maks. " + Math.round(maxSec / 60) + " menit.");
       var off = new OfflineAudioContext(1, Math.ceil(ab.duration * SR), SR), src = off.createBufferSource();
       src.buffer = ab; src.connect(off.destination); src.start();
       return off.startRendering();
@@ -995,13 +1100,21 @@ html[data-theme] #toast{border-radius:var(--hg-r);box-shadow:var(--hg-shadow-lg)
         var p = parts[next++];
         return b64(wav(pcm.subarray(p[0], p[1]))).then(function (a) { return api("/api/transcribe", { audio: a, lang: lang }); }).then(function (j) {
           (j.segments || []).forEach(function (s) { segs.push({ start: s.start + p[0] / SR, end: Math.min(s.end, (p[1] - p[0]) / SR) + p[0] / SR, text: s.text }); });
-          done++; bar.style.width = (done / parts.length * 100) + "%"; stat.textContent = "Menulis subtitle… " + done + "/" + parts.length + " potongan";
+          done++; onProg(done, parts.length);
           return one();
         });
       }
-      stat.textContent = "Menulis subtitle… 0/" + parts.length + " potongan";
-      return Promise.all([one(), one()]).then(function () { return segs; });
-    }).then(function (segs) {
+      onProg(0, parts.length);
+      return Promise.all([one(), one()]).then(function () { return segs.sort(function (a, b) { return a.start - b.start; }); });
+    });
+  }
+  $("sbGo").onclick = function () {
+    var file = $("sbFile").files[0], btn = this; if (!file) return;
+    var max = Math.min(60, Math.max(20, +$("sbMax").value || 42)), lang = $("sbLang").value;
+    busy(btn, true, "Memproses…"); $("sbProg").hidden = false; $("sbRes").hidden = true;
+    var bar = $("sbProg").querySelector("i"), stat = $("sbStat"); bar.style.width = "0";
+    stat.textContent = "Membaca suara dari berkas…";
+    transcribe(file, 15 * 60, lang, function (done, total) { bar.style.width = (done / total * 100) + "%"; stat.textContent = "Menulis subtitle… " + done + "/" + total + " potongan"; }).then(function (segs) {
       segs.sort(function (a, b) { return a.start - b.start; });
       cues = toCues(segs, max);
       stat.textContent = cues.length + " baris subtitle. Periksa ejaan nama, kode saham, dan angka sebelum dipakai.";

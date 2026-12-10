@@ -226,6 +226,12 @@ r = await call("/", { cookie: user });
 const page = await r.text();
 assert.match(page, /<title>Acme Copy Studio<\/title>/);
 assert.match(page, /window\.Compliance=/);
+// tab Cek: lampiran carousel/video dan Cek dengan AI (POJK 22 & PADK 37)
+assert.match(page, /id="ckMedia"/);
+assert.match(page, /id="ckAi"/);
+assert.doesNotMatch(page, /id="ckFix"/);
+assert.match(page, /Bukan pengganti review Compliance/);
+assert.match(page, /merge:mergeOjk/);
 const cfg = JSON.parse(page.match(/window\.CS=(\{.*?\});<\/script>/)[1]);
 assert.equal(cfg.canEdit, false);
 assert.deepEqual(cfg.allow, ["XKMS"]);
