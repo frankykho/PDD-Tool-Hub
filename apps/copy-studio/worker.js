@@ -374,6 +374,7 @@ const okImg = (im) => im && OJK_MIME.test(im.mime) && typeof im.b64 === "string"
 /** Masukan /api/ojk yang sah, atau { error }. Gambar carousel atau video (cuplikan + transkrip), tidak keduanya. */
 export function cleanOjkInput(b) {
   b = b && typeof b === "object" ? b : {};
+  if (typeof b.caption === "string" && b.caption.trim().length > 6000) return { error: "Caption maks. 6.000 karakter untuk Cek dengan AI." };
   const caption = str(b.caption, 6000), platform = PLATFORMS[b.platform] ? b.platform : "ig";
   const hasImg = Array.isArray(b.images) && b.images.length > 0, v = b.video && typeof b.video === "object" ? b.video : null;
   if (hasImg && v) return { error: "Pilih gambar carousel atau satu video, jangan keduanya." };
@@ -416,12 +417,20 @@ export function ojkSystem(env, style) {
   ].filter(Boolean).join("\n\n");
 }
 
-/** Pesan pengguna untuk pemeriksa: platform, caption, jumlah slide / durasi, transkrip per baris "[m:ss] teks". */
-export function ojkUser(input) {
+/** Pesan pengguna untuk pemeriksa: platform, caption, jumlah slide / durasi, transkrip per baris "[m:ss] teks".
+ *  idx = indeks gambar yang benar-benar dikirim (sebagian, atau [] = tanpa gambar); kosongkan bila semua. */
+export function ojkUser(input, idx) {
   const P = PLATFORMS[input.platform] || PLATFORMS.ig, out = [`Platform: ${P.label}`, "Caption:\n" + (input.caption || "(kosong)")];
-  if (input.images) out.push(`Lampiran: carousel ${input.images.length} slide (gambar terlampir berurutan, Slide 1 = gambar pertama).`);
+  if (input.images) {
+    const n = input.images.length;
+    out.push(!idx ? `Lampiran: carousel ${n} slide (gambar terlampir berurutan, Slide 1 = gambar pertama).`
+      : idx.length ? `Lampiran: carousel ${n} slide; terlampir hanya Slide ${idx.map((i) => i + 1).join(", ")} (berurutan). Jangan menilai slide lain.`
+      : `Lampiran: carousel ${n} slide (gambar tidak ikut dikirim; jangan menyebut slide).`);
+  }
   if (input.video) {
-    out.push(`Lampiran: video ${mss(input.video.duration)}; cuplikan pada detik ${input.video.frames.map((f) => mss(f.t)).join(", ")} (terlampir berurutan).`);
+    const fr = idx ? idx.map((i) => input.video.frames[i]) : input.video.frames;
+    out.push(fr.length ? `Lampiran: video ${mss(input.video.duration)}; cuplikan pada detik ${fr.map((f) => mss(f.t)).join(", ")} (terlampir berurutan).`
+      : `Lampiran: video ${mss(input.video.duration)} (cuplikan gambar tidak ikut dikirim; nilai dari transkrip).`);
     out.push("Transkrip suara:\n" + (input.video.transcript.length ? input.video.transcript.map((s) => `[${mss(s.t)}] ${s.text}`).join("\n") : "(tidak ada suara)"));
   }
   return out.join("\n\n");
@@ -645,18 +654,22 @@ export default {
           if (input.error) return json({ error: input.error }, 400);
           if (!(await spend(env, "ai", Number(env.COPY_AI_DAILY) || 100))) return json({ error: "Batas tulisan AI hari ini sudah tercapai. Coba lagi besok." }, 429);
           const sys = ojkSystem(env, await getStyle(env)), user = ojkUser(input), imgs = input.images || (input.video && input.video.frames) || [];
-          const textOnly = (extra) => ai(env, sys, user + extra, 3000, undefined, { json: true, temperature: 0.2 });
-          let out, note;
-          if (!imgs.length) out = await textOnly("");
+          let out, note, slides = input.images ? input.images.length : 0;
+          const textOnly = () => ai(env, sys, ojkUser(input, imgs.length ? [] : undefined), 3000, undefined, { json: true, temperature: 0.2 });
+          if (!imgs.length) out = await textOnly();
           else {
-            try { out = await aiVision(env, sys, user, imgs, 3000, undefined, { json: true, localMax: 4 }); }
-            catch (e) {
+            try {
+              out = await aiVision(env, sys, user, imgs, 3000, undefined, { json: true, localMax: 4, localText: (idx) => ojkUser(input, idx) });
+              if (out.picked) note = input.images
+                ? `Hanya slide ${out.picked.map((i) => i + 1).join(", ")} dari ${imgs.length} yang dicek gambarnya (AI cadangan hanya bisa membaca 4 gambar). Cek slide lain secara manual.`
+                : `Hanya ${out.picked.length} dari ${imgs.length} cuplikan video yang dicek gambarnya (AI cadangan); suara tetap dicek penuh.`;
+            } catch (e) {
               if (!(e instanceof AiError)) throw e;
-              out = await textOnly("\n\n(Gambar tidak tersedia; nilai dari caption & transkrip saja.)");
+              out = await textOnly(); slides = 0;
               note = "Gambar tidak ikut dicek karena AI pembaca gambar sedang tidak tersedia.";
             }
           }
-          const result = parseOjk(out.text, { slides: input.images ? input.images.length : 0, duration: input.video ? input.video.duration : 0 });
+          const result = parseOjk(out.text, { slides, duration: input.video ? input.video.duration : 0 });
           return json({ result, model: out.model, ...(note ? { note } : {}) });
         }
         if (path === "/api/transcribe") {

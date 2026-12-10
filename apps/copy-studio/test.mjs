@@ -67,7 +67,18 @@ assert.ok(!ids("Data Anda aman bersama kami").includes("aman"), "aman tanpa kata
 assert.ok(!ids("Investasi pasti aman").includes("aman"), "sudah tertangkap janji");
 assert.ok(ids("Daftar sekarang, gratis biaya admin").includes("gratis"));
 assert.ok(ids("Hadiah langsung selama persediaan masih ada").includes("persediaan"));
-assert.equal(checkCopy("Kuota terbatas!").issues.find((i) => i.id === "persediaan").level, "error");
+assert.equal(checkCopy("Hadiah voucher, kuota terbatas!").issues.find((i) => i.id === "persediaan").level, "error");
+assert.ok(!ids("Pesan SBR013 sekarang, kuota terbatas!").includes("persediaan"), "kuota penawaran SBN bukan iklan hadiah");
+// rujukan: *tebal* WhatsApp bukan tanda asteris; tautan pendek = rujukan
+assert.ok(!ids("*Market update* hari ini IHSG naik", { platform: "wa" }).includes("rujukan"));
+assert.ok(ids("Cashback 50%* untuk pengguna baru").includes("rujukan"));
+assert.ok(!ids("Cashback 50%*. S&K: bit.ly/promo-acme").includes("rujukan"));
+assert.ok(ids("Cashback 50%. S&K berlaku, cek link di bio").includes("rujukan"), "PADK d.1.a: alamat lengkap di caption");
+// kata wajar tidak ditandai
+assert.ok(!ids("Perusahaan sekuritas terpercaya").includes("superlatif"), "terpercaya = dipercaya");
+assert.ok(!ids("Yang paling penting: pahami risikonya").includes("superlatif"));
+assert.ok(!ids("Daftar top gainers hari ini").includes("superlatif"));
+assert.ok(!ids("Free float saham ini 40%").includes("gratis"));
 assert.ok(ids("Dapatkan cashback Rp50 ribu").includes("snk"));
 assert.ok(ids("Dapatkan cashback Rp50 ribu. S&K berlaku").includes("rujukan"), "S&K tanpa link perlu rujukan");
 assert.ok(!ids("Dapatkan cashback Rp50 ribu. S&K berlaku: https://ikisi.id/promo").includes("rujukan"));
@@ -101,6 +112,14 @@ assert.equal(mg.list.filter((x) => x.quote === "terbaik").length, 1, "temuan kem
 assert.equal(mg.list.find((x) => x.quote === "terbaik").src, "ai");
 assert.equal(mg.list.find((x) => x.quote === "terbaik").fix, "pilihan");
 assert.deepEqual(mg.list.map((x) => x.level), [...mg.list.map((x) => x.level)].sort((a, b) => ["error", "warn", "info"].indexOf(a) - ["error", "warn", "info"].indexOf(b)));
+// AI menyebut satu frasa: frasa lain dengan aturan sama tetap tampil (dedupe per kutipan, bukan per aturan)
+{ const l2 = checkCopy("Dijamin untung! Bebas risiko juga.").issues;
+  const m2 = mergeOjk(l2, { type: "iklan", izin: "caption", findings: [{ rule: "janji", level: "error", ref: "r", where: "Caption", quote: "Dijamin untung", why: "w", fix: "f" }] });
+  assert.ok(m2.list.some((x) => x.src === "lokal" && x.quote === "Bebas risiko"), "Bebas risiko tidak ikut disembunyikan");
+  assert.ok(!m2.list.some((x) => x.src === "lokal" && x.quote === "Dijamin untung"));
+  // aturan tanpa kutipan (izin) tetap dedupe per aturan
+  const l3 = checkCopy("z".repeat(250)).issues;
+  assert.ok(!mergeOjk(l3, { type: "iklan", izin: "tidak ada", findings: [{ rule: "izin", level: "warn", ref: "r", where: "Caption", quote: "", why: "w", fix: "f" }] }).list.some((x) => x.src === "lokal" && x.msg === l3.find((i) => i.id === "izin").msg)); }
 mg = mergeOjk(loc, { type: "iklan", izin: "caption", findings: [{ rule: "superlatif", level: "warn", ref: "x", where: "Slide 2", quote: "terbaik", why: "x", fix: "" }] });
 assert.equal(mg.list.filter((x) => x.quote === "terbaik").length, 2, "temuan di slide tidak menyembunyikan temuan caption");
 // urutan: error dulu
@@ -302,7 +321,8 @@ assert.ok(cleanOjkInput({ images: [{ mime: "image/jpeg", b64: "bukan base64!" }]
 assert.ok(cleanOjkInput({ video: { duration: 601, transcript: [], frames: [IMG] } }).error);
 assert.ok(cleanOjkInput({ video: { duration: 30, transcript: [], frames: Array(11).fill(IMG) } }).error);
 assert.ok(!cleanOjkInput({ video: { duration: 30, transcript: [], frames: [{ t: 1, ...IMG }] } }).error, "video tanpa suara boleh");
-assert.equal(cleanOjkInput({ caption: "x".repeat(7000) }).caption.length, 6000);
+assert.match(cleanOjkInput({ caption: "x".repeat(6001) }).error, /6.000/, "teks panjang ditolak, tidak dipotong diam-diam");
+assert.equal(cleanOjkInput({ caption: "x".repeat(6000) }).caption.length, 6000);
 assert.ok(cleanOjkInput({ video: { duration: 30, transcript: [{ t: 0, text: "x".repeat(30000) }], frames: [IMG] } }).video.transcript.reduce((a, s) => a + s.text.length, 0) <= 20000);
 const OJK_GOOD = JSON.stringify({ type: "iklan", typeReason: "ajakan", izin: "gambar", caption: "baru",
   findings: [{ rule: "superlatif", level: "error", ref: "ngarang", where: "Slide 2", quote: "terbaik", why: "w", fix: "f" },
@@ -326,10 +346,10 @@ assert.match(ojkSystem(env, DEFAULT_STYLE), /Acme berizin dan diawasi oleh Otori
 assert.match(ojkSystem({ ...env, PROFILE: "{}" }, DEFAULT_STYLE), /\[nama perusahaan\] berizin dan diawasi/);
 // rute: DB sendiri supaya jatah AI tes lain tidak terpakai (tabel dibuat di sini: ensure() worker hanya jalan sekali per modul)
 const dbM = async () => { const d = d1(); await d.prepare("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)").run(); return d; };
-let visionImgs = -1;
-const envO = { ...env, DB: await dbM(), COPY_AI_DAILY: "3", AI: { async run(model, input) {
+let visionImgs = -1, visionText = "", textPrompt = "";
+const envO = { ...env, DB: await dbM(), COPY_AI_DAILY: "4", AI: { async run(model, input) {
   const c = input.messages && input.messages[1] && input.messages[1].content;
-  if (Array.isArray(c)) visionImgs = c.filter((p) => p.type === "image_url").length;
+  if (Array.isArray(c)) { visionImgs = c.filter((p) => p.type === "image_url").length; visionText = c[0].text; }
   return { response: OJK_GOOD };
 } } };
 assert.equal((await call("/api/ojk", { cookie: user, json: {}, e: envO })).status, 400);
@@ -337,19 +357,30 @@ assert.equal((await call("/api/ojk", { cookie: user, json: { caption: "x" }, ori
 r = await call("/api/ojk", { cookie: user, json: { caption: "Reksa dana terbaik", images: Array(6).fill(IMG) }, e: envO });
 assert.equal(r.status, 200, await r.clone().text());
 let oj = await r.json();
-assert.equal(oj.result.type, "iklan"); assert.ok(oj.model); assert.equal(oj.note, undefined);
+assert.equal(oj.result.type, "iklan"); assert.ok(oj.model);
 assert.equal(visionImgs, 4, "Workers AI menerima paling banyak 4 gambar");
+// AI cadangan hanya melihat 4 gambar: prompt menyebut slide yang terlampir, pengguna diberi tahu
+assert.match(visionText, /terlampir hanya Slide 1, 3, 4, 6/);
+assert.match(oj.note, /Hanya slide 1, 3, 4, 6/);
+r = await call("/api/ojk", { cookie: user, json: { caption: "x", video: { duration: 9, transcript: [], frames: Array.from({ length: 9 }, (_, i) => ({ t: i, ...IMG })) } }, e: envO });
+assert.equal(r.status, 200);
+assert.match(visionText, /cuplikan pada detik 0:00, 0:03, 0:05, 0:08/);
+assert.match((await r.json()).note, /Hanya 4 dari 9 cuplikan/);
 r = await call("/api/ojk", { cookie: user, json: { caption: "Reksa dana terbaik" }, e: envO });
 assert.equal(r.status, 200, "caption saja tanpa gambar");
 // AI pembaca gambar gagal -> caption & transkrip saja, dengan catatan
 const envF = { ...envO, DB: await dbM(), AI: { async run(model, input) {
   if (Array.isArray(input.messages[1].content)) throw new Error("vision mati");
+  textPrompt = input.messages[1].content;
   return { response: OJK_GOOD };
 } } };
 r = await call("/api/ojk", { cookie: user, json: { caption: "x", video: { duration: 30, transcript: [{ t: 2, text: "halo" }], frames: [IMG] } }, e: envF });
 assert.equal(r.status, 200);
 oj = await r.json();
 assert.match(oj.note, /Gambar tidak ikut dicek/);
+assert.doesNotMatch(textPrompt, /terlampir/, "AI teks tidak diberi tahu ada gambar terlampir");
+r = await call("/api/ojk", { cookie: user, json: { caption: "x", images: [IMG, IMG, IMG] }, e: envF });
+assert.ok((await r.json()).result.findings.every((x) => !/^Slide/.test(x.where)), "AI teks tidak boleh menyebut slide yang tidak dilihat");
 assert.equal((await call("/api/ojk", { cookie: user, json: { caption: "x" }, e: envO })).status, 200);
 assert.equal((await call("/api/ojk", { cookie: user, json: { caption: "x" }, e: envO })).status, 429, "1 cek = 1 jatah AI");
 

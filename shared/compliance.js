@@ -35,7 +35,8 @@ export const PLATFORMS = {
 
 /** Aturan teks. long = hanya untuk teks panjang (bukan platform short). ref = acuan pasal; ad = hanya berlaku untuk iklan
  *  (konten edukasi tanpa ajakan merek, manfaat, atau data produk dikecualikan, PADK 37 Lampiran I II.C.5).
- *  near = hanya ditandai bila kata produk ada dalam ±40 karakter; skipIn = lewati bila sudah di dalam temuan aturan itu. */
+ *  near = hanya ditandai bila kata produk ada dalam ±40 karakter; skipIn = lewati bila sudah di dalam temuan aturan itu;
+ *  need = aturan hanya dicek bila teks memuat pola ini; strip = bagian yang diabaikan (diganti spasi supaya posisi tetap). */
 export const RULES = [
   { id: "janji", level: "error", ref: "PADK 37 II.C.1.e.2", ad: false, msg: "Menjanjikan keuntungan atau menyebut tanpa risiko. Kata eksesif seperti ini dilarang untuk produk investasi.",
     re: /\b(?<!\b(?:bukan|tidak|tanpa)\s+)(?:pasti|dijamin|terjamin|garansi|jaminan)\s+(?:untung|cuan|profit|naik|aman|balik modal|return|imbal hasil|keuntungan)\b|\b(?:tanpa|bebas|nol|zero)\s+risiko\b|\btidak\s+mengandung\s+risiko\b|\banti[- ]?rugi\b|\btidak\s+(?:akan\s+)?(?:pernah\s+)?rugi\b|\b100\s?%\s+(?:aman|untung|cuan)\b|\bcuan\s+(?:pasti|terus|tiap hari|setiap hari)\b|\bpasti\s+(?:cuan|untung|profit)\b/gi },
@@ -46,7 +47,7 @@ export const RULES = [
     re: /\b(?:[Bb]eli|[Jj]ual|[Tt]ahan|[Aa]kumulasi|[Bb]orong|[Ss]erok|[Hh]ajar|[Bb]uy|[Ss]ell|[Hh]old|[Ee]ntry|[Aa]verage [Dd]own)\b[^.!?\n]{0,25}?\b[A-Z]{4}\b|\b[Tt]arget [Hh]arga\b|\b[Rr]ekomendasi\s+(?:beli|jual|saham)\b|\b(?:TP|SL)\s*:?\s*\d/g,
     code: true, stop: ["IHSG", "KISI", "BUMN", "ISSI", "KSEI", "NPWP", "SBSN", "IPOT"] },
   { id: "superlatif", level: "warn", ref: "PADK 37 II.C.1.b.1", ad: true, msg: "Kata superlatif. Hanya boleh bila disertai bukti dari lembaga independen dan periode penilaiannya; selain itu ganti kata.",
-    re: /\b(?:terbaik|nomor\s*1|no\.?\s*1|nomor satu|satu-satunya|top(?![\s-]*up\b)|paling\s+(?!lambat|sedikit|banyak|lama|tidak|kurang|minimal|maksimal)\w+|termurah|tertinggi|teraman|terbesar|terpercaya|terlengkap|termudah|tercepat|terdepan|terkuat)\b/gi },
+    re: /\b(?:terbaik|nomor\s*1|no\.?\s*1|nomor satu|satu-satunya|top(?![\s-]*(?:up|gainers?|losers?)\b)|paling\s+(?!lambat|sedikit|banyak|lama|tidak|kurang|minimal|maksimal|penting)\w+|termurah|tertinggi|teraman|terbesar|terlengkap|termudah|tercepat|terdepan|terkuat)\b/gi },
   { id: "fomo", level: "warn", ref: "POJK 22 Ps. 32(1)", ad: false, msg: "Bahasa mendesak atau berlebihan berpotensi menyesatkan. Hindari menekan orang untuk berinvestasi.",
     re: /\b(?:kesempatan terakhir|jangan sampai ketinggalan|buruan|cepetan|sebelum terlambat|langsung kaya|kaya mendadak|cepat kaya|auto cuan|to the moon|cuan maksimal)\b/gi },
   { id: "kinerja", level: "warn", ref: "PADK 37 II.C.1.b.2", ad: true, long: true, msg: "Menyebut angka kinerja/imbal hasil. Tambahkan penafian: \"Kinerja masa lalu tidak mengindikasikan kinerja masa depan.\"",
@@ -55,11 +56,11 @@ export const RULES = [
   { id: "snk", level: "warn", ref: "PADK 37 II.C.1.a.10–11", ad: true, msg: "Menyebut promo/hadiah tanpa syarat & ketentuan. Sebutkan S&K (syarat ikut, masa berlaku, jumlah hadiah) beserta link/QR rinciannya.",
     re: /\b(?:cashback|hadiah|bonus|voucher|diskon|undian|giveaway)\b/gi, unless: /S\s?&\s?K|syarat\s+(?:dan|&)\s+ketentuan|ketentuan berlaku/i, once: true },
   { id: "rujukan", level: "warn", ref: "PADK 37 II.C.1.a.9, d.1", ad: true, msg: "\"S&K berlaku\" atau tanda * perlu rujukan spesifik: link lengkap di caption atau QR.",
-    re: /S\s?&\s?K|syarat\s+(?:dan|&)\s+ketentuan|ketentuan berlaku|\*/gi, unless: /https?:\/\/|www\.|\b[\w-]+\.(?:co\.id|id|com)\b|\bQR\b/i, once: true },
+    re: /S\s?&\s?K|syarat\s+(?:dan|&)\s+ketentuan|ketentuan berlaku|\*/gi, strip: /\*[^*\n]+\*/g, unless: /https?:\/\/|www\.|\b[\w-]+\.(?:co\.id|id|com|ly)\b|\bQR\b/i, once: true },
   { id: "gratis", level: "warn", ref: "PADK 37 II.C.1.e.1", ad: true, msg: "\"Gratis\" hanya boleh bila didapat tanpa syarat atau biaya apa pun. Kalau ada syarat, sebut sebagai hadiah beserta S&K-nya.",
-    re: /\b(?:gratis|free)\b/gi, once: true },
+    re: /\b(?:gratis|free(?!\s*float))\b/gi, once: true },
   { id: "persediaan", level: "error", ref: "PADK 37 II.C.1.a.11", ad: true, msg: "Iklan hadiah dilarang memakai \"selama persediaan masih ada\" atau kata yang bermakna sama. Sebutkan jumlah hadiah yang disediakan.",
-    re: /selama persediaan masih ada|persediaan terbatas|kuota terbatas|stok terbatas/gi },
+    re: /selama persediaan masih ada|persediaan terbatas|kuota terbatas|stok terbatas/gi, need: /hadiah|undian|giveaway|cashback|voucher|bonus|merchandise|gratis|promo/i },
   { id: "risiko", level: "info", ref: "PADK 37 II.C.1.c", ad: false, long: true, msg: "Membahas produk investasi tanpa pengingat risiko singkat (mis. \"Investasi mengandung risiko\").",
     re: /\b(?:reksa ?dana|saham|obligasi|sukuk|ETF|waran|SBN|SBR|ORI)\b/gi, unless: /risiko/i, once: true },
   { id: "teriak", level: "info", ref: "POJK 22 Ps. 32(1)", ad: false, msg: "Tanda seru berderet atau huruf kapital semua. Terkesan berteriak.",
@@ -81,9 +82,11 @@ export function checkCopy(text, opts) {
   for (const r of RULES) {
     if (r.long && P.short) continue;
     if (r.unless && r.unless.test(t)) continue;
+    if (r.need && !r.need.test(t)) continue;
+    const tt = r.strip ? t.replace(r.strip, (x) => " ".repeat(x.length)) : t;
     r.re.lastIndex = 0;
     let m;
-    while ((m = r.re.exec(t))) {
+    while ((m = r.re.exec(tt))) {
       const code = r.code && (m[0].match(/[A-Z]{4}(?![A-Z])/g) || []).pop();
       if (code && (r.stop.includes(code) || allow.includes(code))) continue;
       const at = m.index, end = at + m[0].length;
@@ -156,10 +159,12 @@ export const OJK_RULES = [
  */
 export function mergeOjk(local, ai) {
   const rank = { error: 0, warn: 1, info: 2 }, list = [], hidden = [];
-  const onCaption = new Set(ai ? (ai.findings || []).filter((f) => f.where === "Caption").map((f) => f.rule) : []);
+  const onCaption = ai ? (ai.findings || []).filter((f) => f.where === "Caption") : [], low = (x) => String(x || "").toLowerCase();
+  // temuan berkutipan disembunyikan hanya bila AI membahas kutipan yang sama; aturan "belum ada X" (tanpa kutipan) cukup aturan yang sama
+  const dup = (i) => onCaption.some((f) => f.rule === (i.id === "aman" ? "janji" : i.id) && (!i.match || (f.quote && (low(f.quote).includes(low(i.match)) || low(i.match).includes(low(f.quote))))));
   for (const i of local || []) {
     const it = { src: "lokal", level: i.level, ref: i.ref || "", where: "Caption", msg: i.msg, quote: i.match || "", fix: "", at: i.at, match: i.match || "" };
-    const hide = !!ai && ((ai.type === "edukasi" && i.ad) || (i.id === "izin" && (ai.izin === "gambar" || ai.izin === "voice over")) || onCaption.has(i.id === "aman" ? "janji" : i.id));
+    const hide = !!ai && ((ai.type === "edukasi" && i.ad) || (i.id === "izin" && (ai.izin === "gambar" || ai.izin === "voice over")) || dup(i));
     (hide ? hidden : list).push(it);
   }
   for (const f of ai ? ai.findings || [] : []) list.push({ src: "ai", level: f.level, ref: f.ref || "", where: f.where || "", msg: f.why || "", quote: f.quote || "", fix: f.fix || "", at: -1, match: "" });

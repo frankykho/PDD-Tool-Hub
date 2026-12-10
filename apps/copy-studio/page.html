@@ -547,7 +547,7 @@ html[data-theme] #toast{border-radius:var(--hg-r);box-shadow:var(--hg-shadow-lg)
     var m = $("ckMeter"); m.classList.toggle("over", r.len > r.max); m.firstChild.style.width = Math.min(100, r.max ? r.len / r.max * 100 : 0) + "%";
     $("ckCount").innerHTML = '<span><b class="' + (r.len > r.max ? "bad" : "") + '">' + r.len + "</b> / " + r.max + " karakter</span>" + (r.rec ? "<span>disarankan ≤ " + r.rec + "</span>" : "") + "<span><b>" + r.tags + "</b> hashtag</span><span><b>" + (text.trim() ? text.trim().split(/\s+/).length : 0) + "</b> kata</span>";
     var f = $("ckFold"); f.hidden = !(r.fold && text.length > r.fold); f.querySelector("span").textContent = r.preview + "…";
-    if (aiRes && text !== aiFor) { aiRes = null; $("ckType").hidden = true; setNote(["Caption berubah. Klik Cek dengan AI lagi."]); }
+    if (aiRes && text !== aiFor) { aiRes = null; $("ckType").hidden = $("ckFixBox").hidden = true; setNote(["Caption berubah. Klik Cek dengan AI lagi."]); }
     var ul = $("ckIssues"), mg = C.merge(r.issues, aiRes), items = mg.list;
     if (!text.trim() && !aiRes) { ul.innerHTML = '<li class="muted small">Tulis atau tempel teks untuk mulai.</li>'; $("ckHl").innerHTML = ""; $("ckHidRow").hidden = $("ckHidden").hidden = true; return r; }
     ul.innerHTML = items.length ? items.map(issueHtml).join("") : '<li class="ok">Tidak ada masalah yang terdeteksi.</li>';
@@ -647,26 +647,37 @@ html[data-theme] #toast{border-radius:var(--hg-r);box-shadow:var(--hg-shadow-lg)
       arm(); v.src = url;
     });
   }
-  var fixed = "";
+  var fixed = "", prepped = new WeakMap(); // File -> Promise hasil olahan; cek ulang tanpa mengambil cuplikan/suara lagi
+  function once(fl, make) {
+    if (!prepped.has(fl)) prepped.set(fl, make().catch(function (e) { prepped.delete(fl); throw e; }));
+    return prepped.get(fl);
+  }
   $("ckAi").onclick = function () {
     var text = $("ckText").value, plat = $("ckPlat").value, btn = this, notes = [];
     if (!text.trim() && !media.imgs.length && !media.video) return toast("Isi caption atau lampirkan gambar/video dulu");
+    if (text.trim().length > 6000) return toast("Caption maks. 6.000 karakter untuk Cek dengan AI");
     var prog = $("ckProg"), bar = prog.querySelector("i"), stat = $("ckStat"), st = function (t, p) { stat.textContent = t; if (p != null) bar.style.width = p + "%"; };
     busy(btn, true, "Memeriksa…"); prog.hidden = false; st("Menyiapkan…", 0);
     var prep;
     if (media.video) {
-      var vf = media.video, vid;
-      prep = (st("Mengambil cuplikan…", 5), grabFrames(vf)).then(function (g) {
-        vid = g; st("Mengambil suara video…", 20);
-        return transcribe(vf, 600, "id", function (d, n) { st("Mengambil suara video… " + d + "/" + n + " potongan", 20 + (n ? d / n * 60 : 60)); })
-          .catch(function (e) { if (!e || !e.noAudio) throw e; notes.push("Video tidak punya suara; hanya gambar yang dicek."); return []; });
-      }).then(function (segs) {
+      var vf = media.video;
+      prep = once(vf, function () {
+        var vid, mute = false;
+        return (st("Mengambil cuplikan…", 5), grabFrames(vf)).then(function (g) {
+          vid = g; st("Mengambil suara video…", 20);
+          return transcribe(vf, 600, "id", function (d, n) { st("Mengambil suara video… " + d + "/" + n + " potongan", 20 + (n ? d / n * 60 : 60)); })
+            .catch(function (e) { if (!e || !e.noAudio) throw e; mute = true; return []; });
+        }).then(function (segs) {
+          return { mute: mute, video: { duration: vid.duration, frames: vid.frames, transcript: segs.map(function (x) { return { t: x.start, text: x.text }; }) } };
+        });
+      }).then(function (p) {
+        if (p.mute) notes.push("Video tidak punya suara; hanya gambar yang dicek.");
         notes.push("Video dicek dari suara dan beberapa cuplikan gambar. Teks yang tampil sekilas bisa terlewat.");
-        return { caption: text, platform: plat, video: { duration: vid.duration, frames: vid.frames, transcript: segs.map(function (x) { return { t: x.start, text: x.text }; }) } };
+        return { caption: text, platform: plat, video: p.video };
       });
     } else if (media.imgs.length) {
       st("Menyiapkan gambar…", 10);
-      prep = Promise.all(media.imgs.map(function (fl) { return shrink(fl, 1280, 0.82); })).then(function (imgs) { return { caption: text, platform: plat, images: imgs }; });
+      prep = Promise.all(media.imgs.map(function (fl) { return once(fl, function () { return shrink(fl, 1280, 0.82); }); })).then(function (imgs) { return { caption: text, platform: plat, images: imgs }; });
     } else prep = Promise.resolve({ caption: text, platform: plat });
     prep.then(function (body) { st("AI memeriksa…", 85); return api("/api/ojk", body); }).then(function (j) {
       var res = j.result; aiRes = res; aiFor = text;

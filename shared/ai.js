@@ -73,12 +73,14 @@ async function groq(env, system, user, maxTokens, opts = {}) {
 /** Baca gambar (mis. screenshot): images = [{ mime, b64 }]. Urutan: Claude (ANTHROPIC_API_KEY) -> Gemini (GEMINI_API_KEY)
  *  -> Workers AI (model vision). Groq tidak dipakai untuk gambar. Hasil { text, model }; semua gagal = AiError. */
 export const VISION_MODELS = ['@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/google/gemma-3-12b-it'];
-/** Paling banyak n gambar: pertama, terakhir, dan sisanya merata di antaranya (urutan tetap). */
-export function pickImages(images, n) {
-  if (images.length <= n) return images;
-  return [...new Set(Array.from({ length: n }, (_, i) => Math.round(i * (images.length - 1) / (n - 1))))].map((i) => images[i]);
+/** Indeks paling banyak n dari len: pertama, terakhir, dan sisanya merata di antaranya (urutan tetap). */
+export function pickIndex(len, n) {
+  if (len <= n) return Array.from({ length: len }, (_, i) => i);
+  return [...new Set(Array.from({ length: n }, (_, i) => Math.round(i * (len - 1) / (n - 1))))];
 }
-// opts: json = Gemini menjawab JSON murni; localMax = batas gambar untuk Workers AI (model kecil, mudah gagal dengan banyak gambar)
+export function pickImages(images, n) { return pickIndex(images.length, n).map((i) => images[i]); }
+// opts: json = Gemini menjawab JSON murni; localMax = batas gambar untuk Workers AI (model kecil, mudah gagal dengan banyak gambar);
+// localText(idx) = teks pengganti bila Workers AI hanya menerima sebagian gambar (hasil lalu membawa picked: idx)
 export async function aiVision(env, system, text, images, maxTokens, model = env.CLAUDE_MODEL || 'claude-sonnet-5-5', opts = {}) {
   if (env.ANTHROPIC_API_KEY) {
     const content = [...images.map((im) => ({ type: 'image', source: { type: 'base64', media_type: im.mime, data: im.b64 } })), { type: 'text', text }];
@@ -107,11 +109,12 @@ export async function aiVision(env, system, text, images, maxTokens, model = env
     }
   }
   if (!env.AI) throw new AiError('AI pembaca gambar tidak tersedia: ' + (errs.join('; ') || 'tidak ada key/binding AI'));
-  const content = [{ type: 'text', text }, ...(opts.localMax ? pickImages(images, opts.localMax) : images).map((im) => ({ type: 'image_url', image_url: { url: `data:${im.mime};base64,${im.b64}` } }))];
+  const idx = pickIndex(images.length, opts.localMax || images.length), picked = idx.length < images.length ? idx : null;
+  const content = [{ type: 'text', text: picked && opts.localText ? opts.localText(idx) : text }, ...idx.map((i) => images[i]).map((im) => ({ type: 'image_url', image_url: { url: `data:${im.mime};base64,${im.b64}` } }))];
   for (const m of VISION_MODELS) {
     try {
       const out = cleanAi(pickText(await env.AI.run(m, { messages: [{ role: 'system', content: system }, { role: 'user', content }], max_tokens: maxTokens })));
-      if (out) return { text: out, model: m.replace('@cf/', '') };
+      if (out) return { text: out, model: m.replace('@cf/', ''), ...(picked ? { picked } : {}) };
       errs.push(`${m}: jawaban kosong`);
     } catch (e) {
       const msg = e && e.message || String(e);
