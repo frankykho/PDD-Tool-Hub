@@ -5,7 +5,7 @@ import fs from "node:fs";
 import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import { checkCopy, complianceScript, PLATFORMS } from "../../shared/compliance.js";
+import { checkCopy, complianceScript, PLATFORMS, OJK_RULES, mergeOjk } from "../../shared/compliance.js";
 
 registerHooks({
   load(url, ctx, next) {
@@ -48,8 +48,55 @@ assert.ok(ids("#a #b #c #d #e #f halo", { platform: "ig" }).includes("hashtag"))
 assert.equal(checkCopy("#a #b halo").tags, 2);
 // izin OJK hanya untuk teks panjang
 assert.ok(ids("z".repeat(250)).includes("izin"));
-assert.ok(!ids("z".repeat(250) + " Berizin dan diawasi OJK").includes("izin"));
 assert.ok(!ids("z".repeat(250), { license: false }).includes("izin"));
+/* ---------- PADK 37/2025 & POJK 22/2023 ---------- */
+assert.ok(ids("Satu-satunya reksa dana syariah").includes("superlatif"));
+assert.ok(ids("Aplikasi investasi top").includes("superlatif"));
+assert.ok(!ids("Stop scroll, cek laptop kamu").includes("superlatif"), "stop/laptop bukan top");
+assert.ok(ids("Platform paling terpercaya").includes("superlatif"));
+assert.ok(ids("Investasi pasti aman").includes("janji"));
+assert.ok(ids("Produk ini tidak mengandung risiko").includes("janji"));
+assert.equal(checkCopy("Investasi saham aman untuk pemula").issues.find((i) => i.id === "aman")?.level, "info");
+assert.ok(!ids("Data Anda aman bersama kami").includes("aman"), "aman tanpa kata produk tidak ditandai");
+assert.ok(!ids("Investasi pasti aman").includes("aman"), "sudah tertangkap janji");
+assert.ok(ids("Daftar sekarang, gratis biaya admin").includes("gratis"));
+assert.ok(ids("Hadiah langsung selama persediaan masih ada").includes("persediaan"));
+assert.equal(checkCopy("Kuota terbatas!").issues.find((i) => i.id === "persediaan").level, "error");
+assert.ok(ids("Dapatkan cashback Rp50 ribu").includes("snk"));
+assert.ok(ids("Dapatkan cashback Rp50 ribu. S&K berlaku").includes("rujukan"), "S&K tanpa link perlu rujukan");
+assert.ok(!ids("Dapatkan cashback Rp50 ribu. S&K berlaku: https://ikisi.id/promo").includes("rujukan"));
+assert.ok(!ids("Return 12% setahun. Kinerja masa lalu tidak mengindikasikan kinerja masa depan.").includes("kinerja"));
+assert.ok(!ids("z".repeat(250) + " PT X berizin dan diawasi oleh Otoritas Jasa Keuangan").includes("izin"));
+assert.equal(checkCopy("z".repeat(250) + " Berizin dan diawasi OJK").issues.find((i) => i.id === "izin").level, "info");
+assert.equal(checkCopy("z".repeat(250)).issues.find((i) => i.id === "izin").level, "warn");
+for (const i of checkCopy("Buruan! Reksa dana terbaik, pasti untung, cashback, beli BBCA, return 9% setahun " + "z".repeat(250), { glossary: [{ bad: "zzz", good: "z" }] }).issues) assert.ok(i.ref, i.id + " tanpa ref");
+assert.equal(checkCopy("Beli saham BBCA").issues.find((i) => i.id === "ajakan").ref, "Aturan internal");
+assert.equal(checkCopy("Reksa dana terbaik").issues.find((i) => i.id === "superlatif").ad, true);
+assert.equal(checkCopy("Pasti untung").issues.find((i) => i.id === "janji").ad, false);
+// OJK_RULES: id unik, aturan yang beririsan memakai id yang sama
+const oid = OJK_RULES.map((r) => r.id);
+assert.equal(new Set(oid).size, oid.length);
+for (const id of ["janji", "ajakan", "superlatif", "kinerja", "snk", "rujukan", "gratis", "persediaan", "izin", "risiko", "fomo"]) assert.ok(oid.includes(id), id);
+for (const id of ["logo_ojk", "testimoni", "uang", "kompetitor", "riset", "hadiah", "multiproduk", "pihak_ketiga", "bahasa", "penjaminan", "produk_izin", "benturan"]) assert.ok(oid.includes(id), id);
+for (const r of OJK_RULES) assert.ok(r.ref && r.text, r.id);
+// mergeOjk: putusan AI dipegang
+const loc = checkCopy("Reksa dana terbaik, pasti untung. " + "z".repeat(250)).issues;
+const msgOf = (id) => loc.find((l) => l.id === id).msg;
+let mg = mergeOjk(loc, null);
+assert.equal(mg.list.length, loc.length); assert.equal(mg.hidden.length, 0);
+mg = mergeOjk(loc, { type: "edukasi", izin: "tidak ada", findings: [] });
+assert.ok(!mg.list.some((x) => x.msg === msgOf("superlatif") || x.msg === msgOf("izin")), "edukasi menyembunyikan aturan iklan");
+assert.ok(mg.list.some((x) => x.msg === msgOf("janji")), "janji tetap tampil untuk edukasi");
+assert.ok(mg.hidden.length >= 2);
+mg = mergeOjk(loc, { type: "iklan", izin: "gambar", findings: [] });
+assert.ok(!mg.list.some((x) => x.msg === msgOf("izin")), "izin di gambar menyembunyikan peringatan izin");
+mg = mergeOjk(loc, { type: "iklan", izin: "caption", findings: [{ rule: "superlatif", level: "warn", ref: "PADK 37 II.C.1.b.1", where: "Caption", quote: "terbaik", why: "x", fix: "pilihan" }] });
+assert.equal(mg.list.filter((x) => x.quote === "terbaik").length, 1, "temuan kembar: versi AI saja");
+assert.equal(mg.list.find((x) => x.quote === "terbaik").src, "ai");
+assert.equal(mg.list.find((x) => x.quote === "terbaik").fix, "pilihan");
+assert.deepEqual(mg.list.map((x) => x.level), [...mg.list.map((x) => x.level)].sort((a, b) => ["error", "warn", "info"].indexOf(a) - ["error", "warn", "info"].indexOf(b)));
+mg = mergeOjk(loc, { type: "iklan", izin: "caption", findings: [{ rule: "superlatif", level: "warn", ref: "x", where: "Slide 2", quote: "terbaik", why: "x", fix: "" }] });
+assert.equal(mg.list.filter((x) => x.quote === "terbaik").length, 2, "temuan di slide tidak menyembunyikan temuan caption");
 // urutan: error dulu
 const lv = checkCopy("Buruan, pasti untung!!").issues.map((i) => i.level);
 assert.deepEqual(lv, [...lv].sort((a, b) => ["error", "warn", "info"].indexOf(a) - ["error", "warn", "info"].indexOf(b)));
@@ -59,6 +106,8 @@ new Function("window", complianceScript().replace(/^<script>|<\/script>$/g, ""))
 for (const t of ["Reksa dana pasti untung", "Beli saham BBCA", "Return 8% per tahun, cashback!", "a".repeat(300)])
   assert.deepEqual(w.Compliance.check(t, { glossary: gl }), checkCopy(t, { glossary: gl }), t.slice(0, 30));
 assert.deepEqual(Object.keys(w.Compliance.PLATFORMS), Object.keys(PLATFORMS));
+for (const a of [null, { type: "edukasi", izin: "tidak ada", findings: [] }, { type: "iklan", izin: "gambar", findings: [{ rule: "janji", level: "error", ref: "r", where: "Caption", quote: "pasti untung", why: "w", fix: "f" }] }])
+  assert.deepEqual(w.Compliance.merge(loc, a), mergeOjk(loc, a));
 // hasil bundle wrangler menyisipkan __name(...) ke dalam fungsi; browser tidak punya helper itu
 const w2 = {}, bundled = complianceScript().replace(/^<script>|<\/script>$/g, "").replace("function checkCopy(text, opts) {", "function checkCopy(text, opts) {__name(function(){}, \"x\");");
 new Function("window", bundled)(w2);
@@ -641,7 +690,7 @@ assert.match(fs.readFileSync(new URL("../../README.md", import.meta.url), "utf8"
 assert.ok(!ids("Hadiah adalah bentuk apresiasi aktivitas transaksi, bukan jaminan keuntungan investasi.").includes("janji"));
 assert.ok(ids("Ada jaminan keuntungan 10%").includes("janji"));
 { const CWd = await import("./assets/cw.js");
-  const units = [{ id: "p0", text: "Hadiah utama BYD untuk trader saham terbaik. " + "x".repeat(220) }, { id: "p1", text: "S&K berlaku. Investasi mengandung risiko. Berizin dan diawasi OJK." }];
+  const units = [{ id: "p0", text: "Hadiah utama BYD untuk trader saham terbaik. " + "x".repeat(220) }, { id: "p1", text: "S&K berlaku: https://x.id/promo. Investasi mengandung risiko. PT X berizin dan diawasi oleh Otoritas Jasa Keuangan." }]; // PADK 37: S&K dengan rujukan, kalimat izin lengkap
   const f = CWd.docCompliance(units, (t) => checkCopy(t).issues);
   assert.deepEqual(f.filter((x) => ["p0", "p1"].includes(x.loc)).map((x) => x.from.toLowerCase()), ["terbaik"], "per paragraf hanya kata terlarang");
   assert.equal(f.filter((x) => x.loc === "dokumen").length, 0, "disclaimer sekali di dokumen sudah cukup");

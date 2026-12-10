@@ -112,7 +112,7 @@ export function totalFindings(rows) {
 }
 // Aturan "belum ada X" (izin OJK, S&K, pengingat risiko, disclaimer kinerja) dicek sekali untuk seluruh dokumen,
 // karena disclaimer cukup ditulis sekali; aturan kata/kalimat terlarang tetap per paragraf.
-const DOC_RULES = new Set(["izin", "snk", "risiko", "kinerja", "panjang", "hashtag"]);
+const DOC_RULES = new Set(["izin", "snk", "rujukan", "risiko", "kinerja", "panjang", "hashtag"]);
 export function docCompliance(units, check) {
   const out = [];
   for (const u of units) for (const i of check(u.text)) if (!DOC_RULES.has(i.id)) out.push({ kind: "compliance", loc: u.id, from: i.match || "", to: "", why: i.msg });

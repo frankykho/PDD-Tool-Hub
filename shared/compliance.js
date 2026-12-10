@@ -33,26 +33,36 @@ export const PLATFORMS = {
   artikel: { label: "Artikel / email", max: 100000 },
 };
 
-/** Aturan teks. long = hanya untuk teks panjang (bukan platform short). */
+/** Aturan teks. long = hanya untuk teks panjang (bukan platform short). ref = acuan pasal; ad = hanya berlaku untuk iklan
+ *  (konten edukasi tanpa ajakan merek, manfaat, atau data produk dikecualikan, PADK 37 Lampiran I II.C.5).
+ *  near = hanya ditandai bila kata produk ada dalam ±40 karakter; skipIn = lewati bila sudah di dalam temuan aturan itu. */
 export const RULES = [
-  { id: "janji", level: "error", msg: "Menjanjikan keuntungan atau menyebut tanpa risiko. Ini dilarang untuk produk investasi.",
-    re: /\b(?<!\b(?:bukan|tidak|tanpa)\s+)(?:pasti|dijamin|terjamin|garansi|jaminan)\s+(?:untung|cuan|profit|naik|aman|balik modal|return|imbal hasil|keuntungan)\b|\b(?:tanpa|bebas|nol|zero)\s+risiko\b|\banti[- ]?rugi\b|\btidak\s+(?:akan\s+)?(?:pernah\s+)?rugi\b|\b100\s?%\s+(?:aman|untung|cuan)\b|\bcuan\s+(?:pasti|terus|tiap hari|setiap hari)\b|\bpasti\s+(?:cuan|untung|profit)\b/gi },
+  { id: "janji", level: "error", ref: "PADK 37 II.C.1.e.2", ad: false, msg: "Menjanjikan keuntungan atau menyebut tanpa risiko. Kata eksesif seperti ini dilarang untuk produk investasi.",
+    re: /\b(?<!\b(?:bukan|tidak|tanpa)\s+)(?:pasti|dijamin|terjamin|garansi|jaminan)\s+(?:untung|cuan|profit|naik|aman|balik modal|return|imbal hasil|keuntungan)\b|\b(?:tanpa|bebas|nol|zero)\s+risiko\b|\btidak\s+mengandung\s+risiko\b|\banti[- ]?rugi\b|\btidak\s+(?:akan\s+)?(?:pernah\s+)?rugi\b|\b100\s?%\s+(?:aman|untung|cuan)\b|\bcuan\s+(?:pasti|terus|tiap hari|setiap hari)\b|\bpasti\s+(?:cuan|untung|profit)\b/gi },
+  { id: "aman", level: "info", ref: "PADK 37 II.C.1.e.2", ad: false, msg: "PADK 37 menyebut \"aman\" sebagai kata eksesif bila tanpa penjelasan. Jelaskan maksudnya (mis. dana tersimpan di kustodian) atau ganti kata.",
+    re: /\baman\b/gi, near: /reksa ?dana|saham|obligasi|sukuk|\bETF\b|\bSBN\b|investasi/i, skipIn: "janji" },
   // code: kode 4 huruf terakhir di temuan dicek ke stop (bukan kode saham) dan opts.allow (kode produk sendiri, mis. ETF)
-  { id: "ajakan", level: "error", msg: "Ajakan transaksi saham tertentu atau target harga. Ini hanya boleh dari analis berizin, bukan konten marketing.",
+  { id: "ajakan", level: "error", ref: "Aturan internal", ad: false, msg: "Ajakan transaksi saham tertentu atau target harga. Ini hanya boleh dari analis berizin, bukan konten marketing.",
     re: /\b(?:[Bb]eli|[Jj]ual|[Tt]ahan|[Aa]kumulasi|[Bb]orong|[Ss]erok|[Hh]ajar|[Bb]uy|[Ss]ell|[Hh]old|[Ee]ntry|[Aa]verage [Dd]own)\b[^.!?\n]{0,25}?\b[A-Z]{4}\b|\b[Tt]arget [Hh]arga\b|\b[Rr]ekomendasi\s+(?:beli|jual|saham)\b|\b(?:TP|SL)\s*:?\s*\d/g,
     code: true, stop: ["IHSG", "KISI", "BUMN", "ISSI", "KSEI", "NPWP", "SBSN", "IPOT"] },
-  { id: "superlatif", level: "warn", msg: "Klaim superlatif. Sertakan dasar datanya (sumber & periode) atau ganti kata.",
-    re: /\b(?:terbaik|nomor\s*1|no\.?\s*1|paling\s+(?:untung|menguntungkan|aman|murah|tinggi|cuan)|termurah|tertinggi|teraman|terbesar)\b/gi },
-  { id: "fomo", level: "warn", msg: "Bahasa mendesak atau berlebihan. Hindari menekan orang untuk berinvestasi.",
+  { id: "superlatif", level: "warn", ref: "PADK 37 II.C.1.b.1", ad: true, msg: "Kata superlatif. Hanya boleh bila disertai bukti dari lembaga independen dan periode penilaiannya; selain itu ganti kata.",
+    re: /\b(?:terbaik|nomor\s*1|no\.?\s*1|nomor satu|satu-satunya|top(?![\s-]*up\b)|paling\s+(?!lambat|sedikit|banyak|lama|tidak|kurang|minimal|maksimal)\w+|termurah|tertinggi|teraman|terbesar|terpercaya|terlengkap|termudah|tercepat|terdepan|terkuat)\b/gi },
+  { id: "fomo", level: "warn", ref: "POJK 22 Ps. 32(1)", ad: false, msg: "Bahasa mendesak atau berlebihan berpotensi menyesatkan. Hindari menekan orang untuk berinvestasi.",
     re: /\b(?:kesempatan terakhir|jangan sampai ketinggalan|buruan|cepetan|sebelum terlambat|langsung kaya|kaya mendadak|cepat kaya|auto cuan|to the moon|cuan maksimal)\b/gi },
-  { id: "kinerja", level: "warn", long: true, msg: "Menyebut angka kinerja/imbal hasil. Tambahkan: \"Kinerja masa lalu tidak mencerminkan kinerja masa depan.\"",
+  { id: "kinerja", level: "warn", ref: "PADK 37 II.C.1.b.2", ad: true, long: true, msg: "Menyebut angka kinerja/imbal hasil. Tambahkan penafian: \"Kinerja masa lalu tidak mengindikasikan kinerja masa depan.\"",
     re: /\b(?:imbal hasil|return|kinerja|yield)\b[^.!?\n]{0,40}?\d+(?:[.,]\d+)?\s?%|\d+(?:[.,]\d+)?\s?%[^.!?\n]{0,30}?\b(?:setahun|per tahun|p\.a\.?|ytd|1 tahun|sebulan)\b/gi,
-    unless: /kinerja masa lalu|tidak mencerminkan|tidak menjamin/i, once: true },
-  { id: "snk", level: "warn", msg: "Menyebut promo/hadiah tanpa \"S&K berlaku\".",
-    re: /\b(?:cashback|gratis|hadiah|bonus|voucher|diskon|undian|giveaway)\b/gi, unless: /S\s?&\s?K|syarat\s+(?:dan|&)\s+ketentuan|ketentuan berlaku/i, once: true },
-  { id: "risiko", level: "info", long: true, msg: "Membahas produk investasi tanpa pengingat risiko singkat (mis. \"Investasi mengandung risiko\").",
+    unless: /kinerja masa lalu|tidak mencerminkan|tidak mengindikasikan|tidak menjamin/i, once: true },
+  { id: "snk", level: "warn", ref: "PADK 37 II.C.1.a.10–11", ad: true, msg: "Menyebut promo/hadiah tanpa syarat & ketentuan. Sebutkan S&K (syarat ikut, masa berlaku, jumlah hadiah) beserta link/QR rinciannya.",
+    re: /\b(?:cashback|hadiah|bonus|voucher|diskon|undian|giveaway)\b/gi, unless: /S\s?&\s?K|syarat\s+(?:dan|&)\s+ketentuan|ketentuan berlaku/i, once: true },
+  { id: "rujukan", level: "warn", ref: "PADK 37 II.C.1.a.9, d.1", ad: true, msg: "\"S&K berlaku\" atau tanda * perlu rujukan spesifik: link lengkap di caption atau QR.",
+    re: /S\s?&\s?K|syarat\s+(?:dan|&)\s+ketentuan|ketentuan berlaku|\*/gi, unless: /https?:\/\/|www\.|\b[\w-]+\.(?:co\.id|id|com)\b|\bQR\b/i, once: true },
+  { id: "gratis", level: "warn", ref: "PADK 37 II.C.1.e.1", ad: true, msg: "\"Gratis\" hanya boleh bila didapat tanpa syarat atau biaya apa pun. Kalau ada syarat, sebut sebagai hadiah beserta S&K-nya.",
+    re: /\b(?:gratis|free)\b/gi, once: true },
+  { id: "persediaan", level: "error", ref: "PADK 37 II.C.1.a.11", ad: true, msg: "Iklan hadiah dilarang memakai \"selama persediaan masih ada\" atau kata yang bermakna sama. Sebutkan jumlah hadiah yang disediakan.",
+    re: /selama persediaan masih ada|persediaan terbatas|kuota terbatas|stok terbatas/gi },
+  { id: "risiko", level: "info", ref: "PADK 37 II.C.1.c", ad: false, long: true, msg: "Membahas produk investasi tanpa pengingat risiko singkat (mis. \"Investasi mengandung risiko\").",
     re: /\b(?:reksa ?dana|saham|obligasi|sukuk|ETF|waran|SBN|SBR|ORI)\b/gi, unless: /risiko/i, once: true },
-  { id: "teriak", level: "info", msg: "Tanda seru berderet atau huruf kapital semua. Terkesan berteriak.",
+  { id: "teriak", level: "info", ref: "POJK 22 Ps. 32(1)", ad: false, msg: "Tanda seru berderet atau huruf kapital semua. Terkesan berteriak.",
     re: /!{2,}|\b[A-Z]{3,}(?:\s+[A-Z]{3,}){3,}\b/g, once: true },
 ];
 
@@ -60,14 +70,14 @@ const HASHTAG = /(?:^|\s)#[\p{L}\p{N}_]+/gu;
 
 /**
  * Cek satu teks. opts: platform (kunci PLATFORMS, bawaan "ig"), glossary [{bad, good, note}] (kata yang harus diganti), allow (kode produk sendiri, mis. ["XKMS"]),
- * license (true = teks panjang wajib menyebut OJK; bawaan true).
- * Hasil: { len, max, rec, fold, tags, preview, issues: [{ level, id, msg, match, at }] } urut dari error.
+ * license (true = teks panjang wajib menyebut izin OJK; bawaan true).
+ * Hasil: { len, max, rec, fold, tags, preview, issues: [{ level, id, msg, match, at, ref, ad }] } urut dari error.
  */
 export function checkCopy(text, opts) {
   opts = opts || {};
   const P = PLATFORMS[opts.platform] || PLATFORMS.ig, allow = (opts.allow || []).map((c) => String(c).toUpperCase());
   const t = String(text || ""), len = Array.from(t).length, issues = [];
-  const add = (level, id, msg, match, at) => issues.push({ level, id, msg, match: match || "", at: at == null ? -1 : at });
+  const add = (level, id, msg, match, at, ref, ad) => issues.push({ level, id, msg, match: match || "", at: at == null ? -1 : at, ref: ref || "", ad: !!ad });
   for (const r of RULES) {
     if (r.long && P.short) continue;
     if (r.unless && r.unless.test(t)) continue;
@@ -76,7 +86,10 @@ export function checkCopy(text, opts) {
     while ((m = r.re.exec(t))) {
       const code = r.code && (m[0].match(/[A-Z]{4}(?![A-Z])/g) || []).pop();
       if (code && (r.stop.includes(code) || allow.includes(code))) continue;
-      add(r.level, r.id, r.msg, m[0].trim(), m.index);
+      const at = m.index, end = at + m[0].length;
+      if (r.near && !r.near.test(t.slice(Math.max(0, at - 40), end + 40))) continue;
+      if (r.skipIn && issues.some((i) => i.id === r.skipIn && i.at <= at && i.at + i.match.length >= end)) continue;
+      add(r.level, r.id, r.msg, m[0].trim(), at, r.ref, r.ad);
       if (r.once || !r.re.global) break;
       if (m[0] === "") r.re.lastIndex++;
     }
@@ -89,35 +102,88 @@ export function checkCopy(text, opts) {
     while ((m = re.exec(t))) {
       // kata yang sudah persis sama dengan bentuk benar, dan tagar (#reksadana: tagar memang tanpa spasi), tidak ditandai
       if ((g.good && m[2] === g.good) || m[1] === "#") continue;
-      add("warn", "glosarium", g.good ? `Tulis "${g.good}", bukan "${m[2]}".` + (g.note ? " " + g.note : "") : `Hindari kata "${m[2]}".` + (g.note ? " " + g.note : ""), m[2], m.index + m[1].length);
+      add("warn", "glosarium", g.good ? `Tulis "${g.good}", bukan "${m[2]}".` + (g.note ? " " + g.note : "") : `Hindari kata "${m[2]}".` + (g.note ? " " + g.note : ""), m[2], m.index + m[1].length, "Panduan gaya");
     }
   }
   const tags = (t.match(HASHTAG) || []).length;
-  if (len > P.max) add("error", "panjang", `Terlalu panjang: ${len} dari batas ${P.max} karakter.`);
-  else if (P.rec && len > P.rec) add("info", "panjang", `Lebih dari panjang yang disarankan (${P.rec} karakter).`);
-  if (P.tags && tags > P.tags) add("error", "hashtag", `Hashtag ${tags}, batasnya ${P.tags}.`);
-  else if (P.recTags && tags > P.recTags) add("info", "hashtag", `Hashtag ${tags}. Disarankan maks. ${P.recTags} yang relevan.`);
-  if (!P.short && opts.license !== false && len > 200 && !/OJK/i.test(t)) add("warn", "izin", "Belum ada keterangan izin, mis. \"berizin dan diawasi OJK\".");
+  if (len > P.max) add("error", "panjang", `Terlalu panjang: ${len} dari batas ${P.max} karakter.`, "", -1, "Batas platform");
+  else if (P.rec && len > P.rec) add("info", "panjang", `Lebih dari panjang yang disarankan (${P.rec} karakter).`, "", -1, "Batas platform");
+  if (P.tags && tags > P.tags) add("error", "hashtag", `Hashtag ${tags}, batasnya ${P.tags}.`, "", -1, "Batas platform");
+  else if (P.recTags && tags > P.recTags) add("info", "hashtag", `Hashtag ${tags}. Disarankan maks. ${P.recTags} yang relevan.`, "", -1, "Batas platform");
+  // PADK 37 II.C.1.a.4–5 & 7: "berizin dan diawasi oleh Otoritas Jasa Keuangan" (atau "diawasi oleh ..." bagi yang tidak berizin), ditulis lengkap
+  const IZ = "POJK 22 Ps. 35(1); PADK 37 II.C.1.a.4–5";
+  if (!P.short && opts.license !== false && len > 200 && !/(?:berizin\s+dan\s+)?diawasi\s+oleh\s+Otoritas\s+Jasa\s+Keuangan/i.test(t)) {
+    if (/OJK|Otoritas Jasa Keuangan/i.test(t)) add("info", "izin", "Tulis kalimat izin lengkap seperti di PADK 37: \"[nama perusahaan] berizin dan diawasi oleh Otoritas Jasa Keuangan\".", "", -1, IZ, true);
+    else add("warn", "izin", "Belum ada kalimat \"[nama perusahaan] berizin dan diawasi oleh Otoritas Jasa Keuangan\" (boleh di caption, di gambar, atau voice over).", "", -1, IZ, true);
+  }
   const rank = { error: 0, warn: 1, info: 2 };
   issues.sort((a, b) => rank[a.level] - rank[b.level] || a.at - b.at);
   return { len, max: P.max, rec: P.rec || 0, fold: P.fold || 0, tags, preview: P.fold ? Array.from(t).slice(0, P.fold).join("") : "", issues };
 }
 
-/** Tag <script> yang mengisi window.Compliance = { check, PLATFORMS, RULES } di browser. */
+/** Aturan POJK 22/2023 & PADK 37/PADK.08/2025 (Lampiran I II.C & IV) untuk AI pemeriksa konten. id yang sama dengan RULES = aturan yang
+ *  sama, supaya temuan AI dan daftar kata bisa digabung (mergeOjk). AI hanya boleh mengutip aturan di daftar ini. */
+export const OJK_RULES = [
+  { id: "izin", ref: "POJK 22 Ps. 35(1); PADK 37 II.C.1.a.4–5", text: "Setiap iklan mencantumkan nama/logo perusahaan dan kalimat \"[nama perusahaan] berizin dan diawasi oleh Otoritas Jasa Keuangan\" dengan ukuran yang mudah dibaca. Di media sosial boleh di gambar (horizontal), di caption, dan/atau voice over; di video berupa tulisan dengan durasi tayang proporsional dan/atau voice over." },
+  { id: "logo_ojk", ref: "POJK 22 Ps. 35(3); PADK 37 II.C.1.a.4", text: "Dilarang mencantumkan logo OJK, atau tulisan yang menyerupai logo/tulisan OJK dari sisi bentuk atau warna." },
+  { id: "bahasa", ref: "PADK 37 II.C.1.a.1–3", text: "Bahasa Indonesia yang mudah dimengerti; huruf, simbol, dan diagram terbaca jelas; istilah teknis (mis. p.a., eff) dijelaskan di iklan atau lewat rujukan." },
+  { id: "rujukan", ref: "PADK 37 II.C.1.a.9, d.1", text: "Tanda asteris (*) dan \"S&K berlaku\" disertai rujukan spesifik (link lengkap di caption, QR, atau keterangan tindakan untuk hyperlink), terbaca jelas, tidak menyembunyikan kualitas, kinerja, harga, atau syarat promo. Di video, rujukan ditayangkan sepanjang iklan." },
+  { id: "snk", ref: "PADK 37 II.C.1.a.10–11", text: "Cashback/pengembalian uang: syarat jelas dan lengkap (kondisi, nilai, jangka waktu, cara mendapatkan). Hadiah: syarat ikut, masa berlaku, jumlah hadiah, jangka waktu, jenis, mekanisme penyerahan, periode undian." },
+  { id: "persediaan", ref: "PADK 37 II.C.1.a.11", text: "Iklan hadiah dilarang memakai \"selama persediaan masih ada\", \"kuota terbatas\", atau kata yang bermakna sama." },
+  { id: "hadiah", ref: "PADK 37 II.C.1.e.9", text: "Iklan boleh menjanjikan hadiah, tetapi tidak semata-mata menonjolkan hadiah, bonus, atau poin dibanding produknya." },
+  { id: "superlatif", ref: "PADK 37 II.C.1.b.1", text: "Tidak memakai kata superlatif (\"paling\", \"nomor satu\", \"satu-satunya\", \"top\", kata \"ter-\" bermakna superlatif) kecuali disertai bukti/sumber lembaga independen dan periode penilaiannya." },
+  { id: "kinerja", ref: "PADK 37 II.C.1.b.2", text: "Kinerja historis disertai penafian bahwa kinerja masa lalu tidak mengindikasikan proyeksi kinerja." },
+  { id: "riset", ref: "PADK 37 II.C.1.b.3", text: "Data riset tidak dimanipulasi, sumbernya disebut, berumur paling lama 2 tahun, dari sumber independen dan kredibel, bukan data internal." },
+  { id: "risiko", ref: "PADK 37 II.C.1.c", text: "Iklan menyampaikan manfaat, biaya, dan risiko produk sesuai kondisi sebenarnya." },
+  { id: "janji", ref: "PADK 37 II.C.1.e.2", text: "Tidak memakai kata eksesif tanpa penjelasan yang dapat dipertanggungjawabkan: \"aman\", \"pasti aman\", \"tidak mengandung risiko\", \"bebas risiko\", \"dijamin untung\", dan sejenisnya." },
+  { id: "gratis", ref: "PADK 37 II.C.1.e.1", text: "\"Gratis\"/\"free\" hanya bila didapat tanpa upaya atau biaya tambahan apa pun; kalau ada syarat (bayar, isi data, beli dulu), namanya hadiah." },
+  { id: "penjaminan", ref: "PADK 37 II.C.1.e.3", text: "Cantumkan penafian bila ada risiko tertentu yang dikecualikan dari hal yang dijaminkan." },
+  { id: "testimoni", ref: "PADK 37 II.C.1.e.4", text: "Testimoni/anjuran konsumen, tokoh, atau selebritas wajar, jujur, bisa dibuktikan, tidak direkayasa; testimoni hasil kerja sama di akun pribadi diberi keterangan \"promosi berbayar\"." },
+  { id: "multiproduk", ref: "PADK 37 II.C.1.e.6", text: "Iklan beberapa produk sekaligus menjelaskan manfaat, risiko, persyaratan, dan biaya masing-masing produk." },
+  { id: "uang", ref: "PADK 37 II.C.1.e.7", text: "Tampilan uang wajar (tidak memuja atau melecehkan), tidak memicu cara tidak sah, bertanda \"spesimen\" yang terlihat jelas." },
+  { id: "kompetitor", ref: "PADK 37 II.C.1.e.8", text: "Tidak merendahkan produk, industri, atau pihak lain, dan tidak meniru iklan perusahaan lain." },
+  { id: "pihak_ketiga", ref: "PADK 37 II.C.1.a.8, II.C.4, IV.3.a", text: "Iklan bersama pihak ketiga (KOL, partner) tetap memuat kalimat izin; pihak ketiga menyebut identitas dan kaitannya dengan perusahaan; penempatan produk di kegiatan pihak ketiga diberi keterangan bahwa itu iklan." },
+  { id: "fomo", ref: "POJK 22 Ps. 32(1)", text: "Informasi jelas, akurat, jujur, dan tidak berpotensi menyesatkan; tidak menekan orang dengan bahasa mendesak atau berlebihan." },
+  { id: "produk_izin", ref: "POJK 22 Ps. 36(2)", text: "Dilarang menawarkan produk yang tidak memiliki izin." },
+  { id: "benturan", ref: "POJK 22 Ps. 40(1)", text: "Benturan kepentingan dalam penawaran wajib disampaikan." },
+  { id: "ajakan", ref: "Aturan internal", text: "Konten marketing tidak mengajak beli/jual saham tertentu, tidak menulis target harga atau rekomendasi (hanya analis berizin)." },
+];
+
+/**
+ * Gabungkan temuan daftar kata (checkCopy().issues) dengan hasil AI ({type, izin, findings:[{rule, level, ref, where, quote, why, fix}]}, atau null).
+ * Putusan AI dipegang: konten edukasi menyembunyikan aturan iklan (ad), izin di gambar/voice over menyembunyikan peringatan izin dari caption,
+ * dan temuan kembar di caption (rule sama) memakai versi AI karena membawa kalimat pengganti. Hasil: { list, hidden } urut error -> warn -> info.
+ */
+export function mergeOjk(local, ai) {
+  const rank = { error: 0, warn: 1, info: 2 }, list = [], hidden = [];
+  const onCaption = new Set(ai ? (ai.findings || []).filter((f) => f.where === "Caption").map((f) => f.rule) : []);
+  for (const i of local || []) {
+    const it = { src: "lokal", level: i.level, ref: i.ref || "", where: "Caption", msg: i.msg, quote: i.match || "", fix: "", at: i.at, match: i.match || "" };
+    const hide = !!ai && ((ai.type === "edukasi" && i.ad) || (i.id === "izin" && (ai.izin === "gambar" || ai.izin === "voice over")) || onCaption.has(i.id === "aman" ? "janji" : i.id));
+    (hide ? hidden : list).push(it);
+  }
+  for (const f of ai ? ai.findings || [] : []) list.push({ src: "ai", level: f.level, ref: f.ref || "", where: f.where || "", msg: f.why || "", quote: f.quote || "", fix: f.fix || "", at: -1, match: "" });
+  list.sort((a, b) => rank[a.level] - rank[b.level] || (a.src === b.src ? 0 : a.src === "lokal" ? -1 : 1));
+  return { list, hidden };
+}
+
+/** Tag <script> yang mengisi window.Compliance = { check, merge, PLATFORMS, RULES } di browser. */
 export function complianceScript() {
   const rules = "[" + RULES.map((r) => "{" + Object.entries(r).map(([k, v]) => JSON.stringify(k) + ":" + (v instanceof RegExp ? v.toString() : JSON.stringify(v))).join(",") + "}").join(",") + "]";
   // __name: helper yang disisipkan wrangler (keepNames) ke dalam fungsi saat bundling; ikut terbawa oleh toString(), jadi disediakan di sini
-  const src = `(function(){var __name=function(f){return f};var PLATFORMS=${JSON.stringify(PLATFORMS)};var RULES=${rules};var HASHTAG=${HASHTAG.toString()};${checkCopy.toString()}window.Compliance={check:checkCopy,PLATFORMS:PLATFORMS,RULES:RULES};})();`;
+  const src = `(function(){var __name=function(f){return f};var PLATFORMS=${JSON.stringify(PLATFORMS)};var RULES=${rules};var HASHTAG=${HASHTAG.toString()};${checkCopy.toString()}${mergeOjk.toString()}window.Compliance={check:checkCopy,merge:mergeOjk,PLATFORMS:PLATFORMS,RULES:RULES};})();`;
   return `<script>${src.replace(/<\/script/gi, "<\\/script")}</script>`;
 }
 
-/** Ringkasan aturan untuk prompt AI, supaya tulisan AI sudah patuh sejak awal. */
+/** Ringkasan aturan untuk prompt AI, supaya tulisan AI sudah patuh sejak awal (POJK 22/2023 & PADK 37/PADK.08/2025). */
 export const RULES_PROMPT = [
-  "Aturan kepatuhan (wajib):",
-  "- Jangan menjanjikan keuntungan, imbal hasil pasti, atau menyebut tanpa risiko.",
+  "Aturan kepatuhan (wajib, POJK 22/2023 & PADK 37/PADK.08/2025):",
+  "- Jangan menjanjikan keuntungan atau memakai kata eksesif (pasti untung, dijamin, aman, bebas/tanpa risiko).",
   "- Jangan mengajak beli/jual saham tertentu, jangan menulis target harga atau rekomendasi.",
-  "- Klaim \"terbaik/tertinggi/nomor 1\" hanya bila ada data dan sumbernya; selain itu hindari.",
+  "- Kata superlatif (paling, nomor satu, satu-satunya, top, terbaik, ter-) hanya bila ada sumber lembaga independen dan periode penilaiannya; selain itu hindari.",
   "- Hindari bahasa yang menekan (buruan, kesempatan terakhir, auto cuan).",
-  "- Promo/hadiah selalu disertai \"S&K berlaku\". Angka kinerja disertai \"Kinerja masa lalu tidak mencerminkan kinerja masa depan.\"",
-  "- Untuk produk investasi sertakan pengingat singkat bahwa investasi mengandung risiko.",
+  "- \"Gratis\" hanya bila tanpa syarat apa pun; kalau ada syarat, sebut hadiah. Promo/hadiah selalu dengan S&K (syarat, masa berlaku, jumlah hadiah) dan link/QR rinciannya. Jangan menulis \"selama persediaan masih ada\" atau \"kuota terbatas\".",
+  "- Angka kinerja disertai \"Kinerja masa lalu tidak mengindikasikan kinerja masa depan.\" Data riset menyebut sumber independen (maks. 2 tahun).",
+  "- Untuk produk investasi sertakan pengingat singkat bahwa investasi mengandung risiko. Kalimat izin ditulis lengkap: \"... berizin dan diawasi oleh Otoritas Jasa Keuangan\", tanpa logo OJK.",
+  "- Endorse atau testimoni hasil kerja sama diberi keterangan \"promosi berbayar\".",
 ].join("\n");
