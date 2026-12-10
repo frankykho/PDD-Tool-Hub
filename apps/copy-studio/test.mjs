@@ -14,7 +14,7 @@ registerHooks({
     return next(url, ctx);
   },
 });
-const { default: worker, cleanStyle, prompt, parse, segments, DEFAULT_STYLE, HOOKS } = await import("./worker.js");
+const { default: worker, cleanStyle, prompt, parse, segments, DEFAULT_STYLE, HOOKS, cleanOjkInput, parseOjk, ojkSystem } = await import("./worker.js");
 
 /* ---------- aturan kepatuhan ---------- */
 const ids = (t, o) => checkCopy(t, o).issues.map((i) => i.id);
@@ -158,7 +158,7 @@ assert.equal(ytR.words, 70 + 140 * 3 + 2 + 140);
 // contoh hook di panduan menulis AI sendiri harus lolos cek kepatuhan
 for (const [n, e] of HOOKS) assert.equal(checkCopy(e, { platform: "ig" }).issues.filter((i) => i.level === "error").length, 0, n);
 assert.deepEqual(parse("reels", '{"hashtags":["investasi","#Reksa Dana"],"scenes":[{"time":"0-3"}]}').hashtags, ["#investasi", "#ReksaDana"]);
-assert.throws(() => parse("fix", "maaf"), /JSON/);
+assert.equal(prompt("fix", { text: "x" }), null, "Perbaiki dengan AI diganti Cek dengan AI (/api/ojk)");
 assert.deepEqual(segments({ segments: [{ start: 0, end: 2.5, text: " Halo " }, { start: 3, end: 4, text: "" }] }), [{ start: 0, end: 2.5, text: "Halo" }]);
 assert.deepEqual(segments({ text: "Halo semua", transcription_info: { duration: 4 } }), [{ start: 0, end: 4, text: "Halo semua" }]);
 assert.deepEqual(segments(null), []);
@@ -212,9 +212,9 @@ async function cookie(p) {
   const key = await crypto.subtle.importKey("raw", te.encode(SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return `hub_copy=${body}.${b64u(await crypto.subtle.sign("HMAC", key, te.encode(body)))}`;
 }
-const call = (path, { cookie: ck, json, origin = ORIGIN, headers = {} } = {}) => worker.fetch(new Request(ORIGIN + path, {
+const call = (path, { cookie: ck, json, origin = ORIGIN, headers = {}, e = env } = {}) => worker.fetch(new Request(ORIGIN + path, {
   method: json ? "POST" : "GET", headers: { ...(ck ? { cookie: ck } : {}), ...(json ? { "content-type": "application/json", origin } : {}), ...headers }, body: json ? JSON.stringify(json) : undefined,
-}), env);
+}), e);
 const editor = await cookie({ e: "ed@acme.test", n: "Edi", a: "editor" }), user = await cookie({ e: "u@acme.test", a: "user" });
 
 let r = await call("/");
@@ -284,6 +284,68 @@ r = await call("/api/transcribe", { cookie: user, json: { audio: Buffer.from("RI
 assert.deepEqual((await r.json()).segments, [{ start: 0.2, end: 1.5, text: "Halo semua" }]);
 assert.equal((await call("/api/transcribe", { cookie: user, json: { audio: "UklGRg==" } })).status, 429, "batas COPY_STT_DAILY = 1");
 assert.ok(aiCalls.includes("@cf/openai/whisper-large-v3-turbo"));
+
+/* ---------- Cek OJK (/api/ojk) ---------- */
+const IMG = { mime: "image/jpeg", b64: "QUJD" };
+assert.match(cleanOjkInput({}).error, /Isi caption/);
+assert.ok(cleanOjkInput({ images: Array(11).fill(IMG) }).error);
+assert.ok(cleanOjkInput({ images: [IMG], video: { duration: 5, transcript: [], frames: [] } }).error, "gambar dan video sekaligus ditolak");
+assert.ok(cleanOjkInput({ images: [{ mime: "image/gif", b64: "QUJD" }] }).error);
+assert.ok(cleanOjkInput({ images: [{ mime: "image/jpeg", b64: "A".repeat(2e6 + 1) }] }).error);
+assert.ok(cleanOjkInput({ images: [{ mime: "image/jpeg", b64: "bukan base64!" }] }).error);
+assert.ok(cleanOjkInput({ video: { duration: 601, transcript: [], frames: [IMG] } }).error);
+assert.ok(cleanOjkInput({ video: { duration: 30, transcript: [], frames: Array(11).fill(IMG) } }).error);
+assert.ok(!cleanOjkInput({ video: { duration: 30, transcript: [], frames: [{ t: 1, ...IMG }] } }).error, "video tanpa suara boleh");
+assert.equal(cleanOjkInput({ caption: "x".repeat(7000) }).caption.length, 6000);
+assert.ok(cleanOjkInput({ video: { duration: 30, transcript: [{ t: 0, text: "x".repeat(30000) }], frames: [IMG] } }).video.transcript.reduce((a, s) => a + s.text.length, 0) <= 20000);
+const OJK_GOOD = JSON.stringify({ type: "iklan", typeReason: "ajakan", izin: "gambar", caption: "baru",
+  findings: [{ rule: "superlatif", level: "error", ref: "ngarang", where: "Slide 2", quote: "terbaik", why: "w", fix: "f" },
+             { rule: "tidak_ada", level: "warn", where: "Caption", quote: "q", why: "w", fix: "f" },
+             { rule: "uang", level: "aneh", where: "Slide 12", quote: "", why: "w", fix: "f" },
+             { rule: "izin", level: "warn", where: "Video 9:59", quote: "", why: "w", fix: "f" }] });
+const po = parseOjk("ok " + OJK_GOOD, { slides: 3, duration: 60 });
+assert.equal(po.findings.length, 3, "rule di luar OJK_RULES dibuang");
+assert.equal(po.findings[0].ref, OJK_RULES.find((x) => x.id === "superlatif").ref, "ref dari daftar, bukan karangan AI");
+assert.equal(po.findings[0].where, "Slide 2");
+assert.equal(po.findings[1].level, "warn");
+assert.equal(po.findings[1].where, "Visual", "slide di luar jumlah");
+assert.equal(po.findings[2].where, "Visual", "waktu di luar durasi");
+assert.equal(po.izin, "gambar"); assert.equal(po.caption, "baru");
+assert.equal(parseOjk(JSON.stringify({ type: "x", izin: "?", findings: [] }), { slides: 0, duration: 0 }).type, "iklan");
+assert.equal(parseOjk(JSON.stringify({ type: "x", izin: "?", findings: [] }), { slides: 0, duration: 0 }).izin, "tidak ada");
+assert.equal(parseOjk(JSON.stringify({ findings: [{ rule: "janji", level: "error", where: "Video 0:30" }] }), { slides: 0, duration: 60 }).findings[0].where, "Video 0:30");
+assert.throws(() => parseOjk("maaf", { slides: 0, duration: 0 }), /JSON/);
+assert.match(ojkSystem(env, DEFAULT_STYLE), /II\.C\.5/);
+assert.match(ojkSystem(env, DEFAULT_STYLE), /Acme berizin dan diawasi oleh Otoritas Jasa Keuangan/, "nama perusahaan: brand.short bila company kosong");
+assert.match(ojkSystem({ ...env, PROFILE: "{}" }, DEFAULT_STYLE), /\[nama perusahaan\] berizin dan diawasi/);
+// rute: DB sendiri supaya jatah AI tes lain tidak terpakai (tabel dibuat di sini: ensure() worker hanya jalan sekali per modul)
+const dbM = async () => { const d = d1(); await d.prepare("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)").run(); return d; };
+let visionImgs = -1;
+const envO = { ...env, DB: await dbM(), COPY_AI_DAILY: "3", AI: { async run(model, input) {
+  const c = input.messages && input.messages[1] && input.messages[1].content;
+  if (Array.isArray(c)) visionImgs = c.filter((p) => p.type === "image_url").length;
+  return { response: OJK_GOOD };
+} } };
+assert.equal((await call("/api/ojk", { cookie: user, json: {}, e: envO })).status, 400);
+assert.equal((await call("/api/ojk", { cookie: user, json: { caption: "x" }, origin: "https://evil.test", e: envO })).status, 403);
+r = await call("/api/ojk", { cookie: user, json: { caption: "Reksa dana terbaik", images: Array(6).fill(IMG) }, e: envO });
+assert.equal(r.status, 200, await r.clone().text());
+let oj = await r.json();
+assert.equal(oj.result.type, "iklan"); assert.ok(oj.model); assert.equal(oj.note, undefined);
+assert.equal(visionImgs, 4, "Workers AI menerima paling banyak 4 gambar");
+r = await call("/api/ojk", { cookie: user, json: { caption: "Reksa dana terbaik" }, e: envO });
+assert.equal(r.status, 200, "caption saja tanpa gambar");
+// AI pembaca gambar gagal -> caption & transkrip saja, dengan catatan
+const envF = { ...envO, DB: await dbM(), AI: { async run(model, input) {
+  if (Array.isArray(input.messages[1].content)) throw new Error("vision mati");
+  return { response: OJK_GOOD };
+} } };
+r = await call("/api/ojk", { cookie: user, json: { caption: "x", video: { duration: 30, transcript: [{ t: 2, text: "halo" }], frames: [IMG] } }, e: envF });
+assert.equal(r.status, 200);
+oj = await r.json();
+assert.match(oj.note, /Gambar tidak ikut dicek/);
+assert.equal((await call("/api/ojk", { cookie: user, json: { caption: "x" }, e: envO })).status, 200);
+assert.equal((await call("/api/ojk", { cookie: user, json: { caption: "x" }, e: envO })).status, 429, "1 cek = 1 jatah AI");
 
 /* ---------- banner What's New (assets/banner.js) ---------- */
 const B = await import("./assets/banner.js");
