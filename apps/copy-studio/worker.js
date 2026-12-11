@@ -5,17 +5,18 @@
 // - POST /api/style        simpan panduan gaya (editor & admin)
 // - GET/POST /api/cw       data press release tab Copywriter (simpan: editor & admin; meta cw_pr)
 // - GET  /api/quota        pemakaian AI hari ini {used, limit}
-// - POST /api/ai          tulis dengan AI: kind = ab | app | wn (What's New fitur aplikasi) | reels | fix | cw_article (artikel berita IGS) | cw_brief (brief KISI Challenge) | cw_pr (press release) | cw_review | cw_translate (cek wording file) (batas per hari: COPY_AI_DAILY)
+// - POST /api/ai          tulis dengan AI: kind = ab | app | wn (What's New fitur aplikasi) | reels | cw_article (artikel berita IGS) | cw_brief (brief KISI Challenge) | cw_pr (press release) | cw_review | cw_translate (cek wording file) (batas per hari: COPY_AI_DAILY)
+// - POST /api/ojk         {caption, platform, images? | video?: {duration, transcript, frames}} -> cek POJK 22/2023 & PADK 37/2025 (1 jatah AI)
 // - POST /api/transcribe   {audio: WAV 16 kHz mono base64} -> potongan subtitle lewat Workers AI Whisper (batas: COPY_STT_DAILY potongan)
 // - GET  /__hub/style      panduan gaya untuk tool lain (service binding, header x-hub-key = SSO_SECRET)
 // - POST /__hub/disclaimers teks disclaimer resmi dari Brand Kit (disimpan sebagai salinan; tombol "+ Izin & disclaimer")
 // Cek kepatuhan & panjang teks: shared/compliance.js, dijalankan di browser. Ubah ukuran gambar & potong audio juga di browser.
 import { title, profileScript, profile } from "../../shared/profile.js";
 import { themeHead } from "../../shared/theme.js";
-import { ai, AiError } from "../../shared/ai.js";
+import { ai, aiVision, AiError } from "../../shared/ai.js";
 import { HOOKS, CRAFT } from "../../shared/craft.js";
 import { hubFeedAllowed, hubPushAllowed } from "../../shared/hubfeed.js";
-import { complianceScript, PLATFORMS, RULES_PROMPT } from "../../shared/compliance.js";
+import { complianceScript, PLATFORMS, RULES_PROMPT, OJK_RULES } from "../../shared/compliance.js";
 import PAGE from "./page.html";
 import EN from "./i18n.js";
 
@@ -361,13 +362,99 @@ ${list}
 
 Format: {"findings":[{"id":"","from":"","to":"","kind":"typo|kalimat|istilah|ojk","why":""}]}` };
   }
-  if (kind === "fix") {
-    const text = str(b.text, 5000);
-    if (!text) return null;
-    const issues = (Array.isArray(b.issues) ? b.issues : []).map((x) => "- " + str(x, 300)).slice(0, 20).join("\n");
-    return { max: 2000, user: `Perbaiki teks ${PLATFORMS[b.platform] ? "untuk " + PLATFORMS[b.platform].label : ""} berikut supaya patuh aturan dan panduan gaya, tanpa mengubah maksud, fakta, angka, dan link.\n${issues ? "Masalah yang ditemukan:\n" + issues + "\n" : ""}${PLATFORMS[b.platform] ? `Panjang maks. ${PLATFORMS[b.platform].max} karakter.\n` : ""}Teks:\n${text}\n\nFormat: {"text":""}` };
-  }
   return null;
+}
+
+/* =========================================================
+   CEK OJK: caption + carousel / video terhadap POJK 22/2023 & PADK 37/PADK.08/2025
+   ========================================================= */
+const OJK_MIME = /^image\/(?:jpeg|png|webp)$/, B64 = /^[A-Za-z0-9+/=]+$/;
+const okImg = (im) => im && OJK_MIME.test(im.mime) && typeof im.b64 === "string" && im.b64.length > 0 && im.b64.length <= 2e6 && B64.test(im.b64);
+
+/** Masukan /api/ojk yang sah, atau { error }. Gambar carousel atau video (cuplikan + transkrip), tidak keduanya. */
+export function cleanOjkInput(b) {
+  b = b && typeof b === "object" ? b : {};
+  if (typeof b.caption === "string" && b.caption.trim().length > 6000) return { error: "Caption maks. 6.000 karakter untuk Cek dengan AI." };
+  const caption = str(b.caption, 6000), platform = PLATFORMS[b.platform] ? b.platform : "ig";
+  const hasImg = Array.isArray(b.images) && b.images.length > 0, v = b.video && typeof b.video === "object" ? b.video : null;
+  if (hasImg && v) return { error: "Pilih gambar carousel atau satu video, jangan keduanya." };
+  if (hasImg) {
+    if (b.images.length > 10) return { error: "Maks. 10 gambar carousel." };
+    if (!b.images.every(okImg)) return { error: "Gambar harus JPG/PNG/WebP, maks. ±1,5 MB per gambar." };
+    return { caption, platform, images: b.images.map((im) => ({ mime: im.mime, b64: im.b64 })), video: null };
+  }
+  if (v) {
+    const duration = Number(v.duration), frames = Array.isArray(v.frames) ? v.frames : [];
+    if (!(duration > 0) || duration > 600) return { error: "Durasi video maks. 10 menit." };
+    if (!frames.length || frames.length > 10 || !frames.every(okImg)) return { error: "Cuplikan video tidak sah (1–10 gambar JPG/PNG/WebP)." };
+    let left = 20000;
+    const transcript = (Array.isArray(v.transcript) ? v.transcript : []).map((s) => {
+      const text = str(s && s.text, left); left -= text.length;
+      return { t: Math.max(0, Number(s && s.t) || 0), text };
+    }).filter((s) => s.text);
+    return { caption, platform, images: null, video: { duration, transcript, frames: frames.map((f) => ({ t: Math.max(0, Number(f.t) || 0), mime: f.mime, b64: f.b64 })) } };
+  }
+  if (!caption) return { error: "Isi caption atau lampirkan gambar/video dulu." };
+  return { caption, platform, images: null, video: null };
+}
+
+const mss = (t) => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+
+/** System prompt pemeriksa: daftar pasal (OJK_RULES), kalimat izin dengan nama perusahaan, glosarium tim, dan format jawaban. */
+export function ojkSystem(env, style) {
+  const p = profile(env), co = p.brand.company || p.brand.short || "[nama perusahaan]";
+  const gl = style.glossary.filter((g) => g.good).map((g) => `"${g.good}" (bukan "${g.bad}")`).join(", ");
+  return [
+    `Kamu pemeriksa kepatuhan konten pemasaran ${co} (perusahaan jasa keuangan berizin OJK). Periksa caption dan visual (gambar carousel atau cuplikan + transkrip suara video) terhadap aturan di bawah. Tulis dalam Bahasa Indonesia.`,
+    "Langkah 1: tentukan jenis konten. \"edukasi\" bila materi TIDAK memuat ajakan memakai merek/produk tertentu, manfaat produk, maupun data/kinerja produk (dikecualikan dari aturan iklan, PADK 37 II.C.5); selain itu \"iklan\". Untuk edukasi, hanya aturan janji, fomo, ajakan, dan logo_ojk yang berlaku.",
+    "Langkah 2: catat di mana kalimat izin berada (izin): \"caption\", \"gambar\", \"voice over\", atau \"tidak ada\".",
+    `Kalimat izin yang benar: "${co} berizin dan diawasi oleh Otoritas Jasa Keuangan".`,
+    "Aturan (id | acuan | isi). Hanya pakai id di daftar ini; jangan mengarang pasal lain:\n" + OJK_RULES.map((r) => `- ${r.id} | ${r.ref} | ${r.text}`).join("\n"),
+    gl ? "Ejaan wajib tim: " + gl + "." : "",
+    "Setiap temuan: rule (id), level (\"error\" = kemungkinan melanggar, \"warn\" = perlu dicek, \"info\" = saran), where (\"Caption\", \"Slide N\", atau \"Video m:ss\"), quote (kutipan persis bagian yang bermasalah; kosong bila soal yang tidak ada), why (alasan singkat), fix (kalimat pengganti siap pakai untuk teks, atau instruksi singkat untuk desainer bila di visual). Jangan menandai hal yang sudah patuh.",
+    "caption: versi caption yang sudah diperbaiki (maksud, fakta, angka, dan link tetap); sama dengan aslinya bila tidak perlu diubah.",
+    'Jawab HANYA dengan JSON: {"type":"iklan|edukasi","typeReason":"","izin":"caption|gambar|voice over|tidak ada","findings":[{"rule":"","level":"","where":"","quote":"","why":"","fix":""}],"caption":""}',
+  ].filter(Boolean).join("\n\n");
+}
+
+/** Pesan pengguna untuk pemeriksa: platform, caption, jumlah slide / durasi, transkrip per baris "[m:ss] teks".
+ *  idx = indeks gambar yang benar-benar dikirim (sebagian, atau [] = tanpa gambar); kosongkan bila semua. */
+export function ojkUser(input, idx) {
+  const P = PLATFORMS[input.platform] || PLATFORMS.ig, out = [`Platform: ${P.label}`, "Caption:\n" + (input.caption || "(kosong)")];
+  if (input.images) {
+    const n = input.images.length;
+    out.push(!idx ? `Lampiran: carousel ${n} slide (gambar terlampir berurutan, Slide 1 = gambar pertama).`
+      : idx.length ? `Lampiran: carousel ${n} slide; terlampir hanya Slide ${idx.map((i) => i + 1).join(", ")} (berurutan). Jangan menilai slide lain.`
+      : `Lampiran: carousel ${n} slide (gambar tidak ikut dikirim; jangan menyebut slide).`);
+  }
+  if (input.video) {
+    const fr = idx ? idx.map((i) => input.video.frames[i]) : input.video.frames;
+    out.push(fr.length ? `Lampiran: video ${mss(input.video.duration)}; cuplikan pada detik ${fr.map((f) => mss(f.t)).join(", ")} (terlampir berurutan).`
+      : `Lampiran: video ${mss(input.video.duration)} (cuplikan gambar tidak ikut dikirim; nilai dari transkrip).`);
+    out.push("Transkrip suara:\n" + (input.video.transcript.length ? input.video.transcript.map((s) => `[${mss(s.t)}] ${s.text}`).join("\n") : "(tidak ada suara)"));
+  }
+  return out.join("\n\n");
+}
+
+const OJK_IZIN = ["caption", "gambar", "voice over", "tidak ada"], OJK_LEVEL = ["error", "warn", "info"];
+/** Jawaban AI -> { type, typeReason, izin, findings, caption }. Pasal selalu dari OJK_RULES; lokasi di luar slide/durasi = "Visual". */
+export function parseOjk(raw, { slides, duration }) {
+  const t = String(raw || ""), a = t.indexOf("{"), z = t.lastIndexOf("}");
+  let j = null; try { if (a >= 0 && z > a) j = JSON.parse(t.slice(a, z + 1)); } catch {}
+  if (!j || typeof j !== "object") throw new AiError("Jawaban AI tidak berisi JSON. Coba lagi.");
+  const byId = new Map(OJK_RULES.map((r) => [r.id, r]));
+  const where = (w) => {
+    w = str(w, 40);
+    const s = w.match(/^slide\s*(\d+)$/i), v = w.match(/^video\s*(\d+):(\d{1,2})$/i);
+    if (/^caption$/i.test(w)) return "Caption";
+    if (s) return +s[1] >= 1 && +s[1] <= slides ? "Slide " + +s[1] : "Visual";
+    if (v) return +v[1] * 60 + +v[2] <= duration ? `Video ${+v[1]}:${v[2].padStart(2, "0")}` : "Visual";
+    return "Visual";
+  };
+  const findings = (Array.isArray(j.findings) ? j.findings : []).filter((f) => f && byId.has(f.rule)).slice(0, 30).map((f) => ({
+    rule: f.rule, level: OJK_LEVEL.includes(f.level) ? f.level : "warn", ref: byId.get(f.rule).ref, where: where(f.where),
+    quote: str(f.quote, 300), why: str(f.why, 400), fix: str(f.fix, 1000) }));
+  return { type: j.type === "edukasi" ? "edukasi" : "iklan", typeReason: str(j.typeReason, 300), izin: OJK_IZIN.includes(j.izin) ? j.izin : "tidak ada", findings, caption: str(j.caption, 6000) };
 }
 
 /** Ambil JSON dari jawaban AI dan rapikan menurut jenisnya. */
@@ -434,7 +521,6 @@ export function parse(kind, raw) {
   }
   if (kind === "cw_review") return { findings: list(j.findings, 80).map((x) => ({ id: str(x && x.id, 200), from: str(x && x.from, 500), to: str(x && x.to, 500), kind: ["typo", "kalimat", "istilah", "ojk"].includes(x && x.kind) ? x.kind : "kalimat", why: str(x && x.why, 200) })).filter((x) => x.id && x.from && x.from !== x.to) };
   if (kind === "cw_translate") return { items: list(j.items, 120).map((x) => ({ id: str(x && x.id, 200), en: str(x && x.en, 9000) })).filter((x) => x.id && x.en) };
-  if (kind === "fix") return { text: str(j.text, 6000) };
   if (kind === "kit") {
     const e = j.email && typeof j.email === "object" ? j.email : {}, p = j.push && typeof j.push === "object" ? j.push : {};
     return {
@@ -560,8 +646,31 @@ export default {
           const q = prompt(b.kind, b);
           if (!q) return json({ error: "Isi dulu brief atau teksnya." }, 400);
           if (!(await spend(env, "ai", Number(env.COPY_AI_DAILY) || 100))) return json({ error: "Batas tulisan AI hari ini sudah tercapai. Coba lagi besok." }, 429);
-          const { text, model } = await ai(env, system(env, await getStyle(env)), q.user, q.max, undefined, { json: true, temperature: b.kind === "fix" ? 0.3 : b.kind === "cw_review" || b.kind === "cw_translate" ? 0.2 : b.kind === "cw_article" ? 0.4 : b.kind === "cw_brief" ? 0.8 : b.kind === "cw_pr" ? 0.5 : b.kind === "wn" ? 0.5 : 0.9 });
+          const { text, model } = await ai(env, system(env, await getStyle(env)), q.user, q.max, undefined, { json: true, temperature: b.kind === "cw_review" || b.kind === "cw_translate" ? 0.2 : b.kind === "cw_article" ? 0.4 : b.kind === "cw_brief" ? 0.8 : b.kind === "cw_pr" ? 0.5 : b.kind === "wn" ? 0.5 : 0.9 });
           return json({ result: parse(b.kind, text), model });
+        }
+        if (path === "/api/ojk") {
+          const input = cleanOjkInput(await request.json().catch(() => ({})));
+          if (input.error) return json({ error: input.error }, 400);
+          if (!(await spend(env, "ai", Number(env.COPY_AI_DAILY) || 100))) return json({ error: "Batas tulisan AI hari ini sudah tercapai. Coba lagi besok." }, 429);
+          const sys = ojkSystem(env, await getStyle(env)), user = ojkUser(input), imgs = input.images || (input.video && input.video.frames) || [];
+          let out, note, slides = input.images ? input.images.length : 0;
+          const textOnly = () => ai(env, sys, ojkUser(input, imgs.length ? [] : undefined), 3000, undefined, { json: true, temperature: 0.2 });
+          if (!imgs.length) out = await textOnly();
+          else {
+            try {
+              out = await aiVision(env, sys, user, imgs, 3000, undefined, { json: true, localMax: 4, localText: (idx) => ojkUser(input, idx) });
+              if (out.picked) note = input.images
+                ? `Hanya slide ${out.picked.map((i) => i + 1).join(", ")} dari ${imgs.length} yang dicek gambarnya (AI cadangan hanya bisa membaca 4 gambar). Cek slide lain secara manual.`
+                : `Hanya ${out.picked.length} dari ${imgs.length} cuplikan video yang dicek gambarnya (AI cadangan); suara tetap dicek penuh.`;
+            } catch (e) {
+              if (!(e instanceof AiError)) throw e;
+              out = await textOnly(); slides = 0;
+              note = "Gambar tidak ikut dicek karena AI pembaca gambar sedang tidak tersedia.";
+            }
+          }
+          const result = parseOjk(out.text, { slides, duration: input.video ? input.video.duration : 0 });
+          return json({ result, model: out.model, ...(note ? { note } : {}) });
         }
         if (path === "/api/transcribe") {
           const b = await request.json().catch(() => ({}));
