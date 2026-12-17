@@ -28,6 +28,23 @@ const page = await r.text();
 assert.match(page, /window\.NAS_VIEW="quiz";/);
 assert.match(page, /<base href="\/">/, "fetch relatif tetap ke /api/... ");
 
+/* ---------- Fund Evaluator: link nasabah per jenis (tanpa login) & PDF-nya ---------- */
+r = await call("/e/saham");
+assert.equal(r.status, 200);
+const ep = await r.text();
+assert.match(ep, /window\.NAS_VIEW="eval";window\.EV_TYPE="Saham";/);
+assert.match(ep, /<base href="\/">/);
+for (const bad of ["/e/xyz", "/e/Saham", "/e/", "/e/saham/x"]) assert.equal((await call(bad)).status, 404, bad);
+r = await call("/pdf/eval-saham");
+assert.equal(r.status, 302);
+assert.equal(r.headers.get("location"), O + "/e/saham", "tanpa rilis PDF: ke halaman nasabah");
+assert.equal((await call("/pdf/eval-xyz")).status, 404);
+{
+  const { EV_SLUG } = await import("./worker.js");
+  assert.deepEqual(Object.keys(EV_SLUG), ["pasar-uang", "pendapatan-tetap", "campuran", "saham", "indeks"]);
+  assert.ok(page.includes("const EV_SLUG=" + JSON.stringify(EV_SLUG)), "slug worker = slug halaman");
+}
+
 /* ---------- proposal: hanya pengguna masuk (atau kunci admin) yang bisa membuat ---------- */
 r = await post("/api/proposal", { ids: ["2914"] }, { origin: O });
 assert.equal(r.status, 401, "tanpa login ditolak");
@@ -154,9 +171,9 @@ assert.equal(qzScore([1, 3, 3, 3, 3, 3]).p, "m", "dana dipakai 1–3 tahun -> pa
   assert.ok(page.includes('fetch(NASV?"api/rt":"api/mkt")') && page.includes('if(NASV&&!m)m=await fetch("api/mkt")'), "halaman nasabah memuat data ringkas, cadangan data lengkap");
 
   // hasil versi ringkas = hitungan dari data pasar lengkap (pasar sintetis 3 jenis x 12 produk, hari kerja 420 hari)
-  const F = new Function("const ok=v=>v!=null&&isFinite(v);const KC={tr:{top:.75}};" + grab("const RATED=", "const starTxt") + grab("function rateAll(", "// Rating pada snapshot") +
-    grab("function riskOf(", "function ownRisk") + grab("function catRaw(", "const ihsgSeries") + grab("function kTopOf(", "\nfunction kTrend") + grab("function slimOf(", "// Dipanggil job PDF") +
-    ";return {rateAll,riskOf,catSeries,kTopOf,slimOf,set:(m,c)=>{MKT=m;CAT=c}};")();
+  const F = new Function("const ok=v=>v!=null&&isFinite(v);const KC={tr:{top:.75},maxLag:4};const TYPES=[\"Pasar Uang\",\"Pendapatan Tetap\",\"Campuran\",\"Saham\",\"Indeks\"];" + grab("const RATED=", "const starTxt") + grab("function rateAll(", "// Rating pada snapshot") +
+    grab("function riskOf(", "function ownRisk") + grab("function catRaw(", "const ihsgSeries") + grab("function kTopOf(", "\nfunction kTrend") + grab("function slimOf(", "// Dipanggil job PDF") + grab("const EV_P=", "// EV:end") +
+    ";return {evOf,rateAll,riskOf,catSeries,kTopOf,slimOf,set:(m,c)=>{MKT=m;CAT=c}};")();
   const types = ["Pasar Uang", "Saham", "Campuran"], m = { latest: { at: "2026-11-13T10:00:00Z", types, f: {} } }, days = [];
   for (let t = Date.UTC(2025, 8, 19); t <= Date.UTC(2026, 10, 13); t += 864e5) { const d = new Date(t); if (d.getUTCDay() % 6) days.push(d.toISOString().slice(0, 10)); }
   const ym = (d, k = 1) => { const x = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1 - k, 1)); return x.getUTCFullYear() * 100 + x.getUTCMonth() + 1; };
@@ -164,19 +181,71 @@ assert.equal(qzScore([1, 3, 3, 3, 3, 3]).p, "m", "dana dipakai 1–3 tahun -> pa
     const p = String(1000 + i), ty = i % 3, g = (1 + (i % 7) * 0.01) ** (1 / 260), nav = (k) => 1000 * g ** k * (1 + 0.01 * Math.sin(k / (3 + (i % 5))));
     days.forEach((d, k) => { (m[d] ||= {})[p] = [nav(k), 50 + i * 5 + k * 0.1 * (i % 4), ym(d)]; });
     const n = days.length - 1, ret = (b) => (nav(n) / nav(n - b) - 1) * 100;
-    m.latest.f[p] = [nav(n), 50 + i * 5 + n * 0.1 * (i % 4), ym(days[n]), ty, ret(130), ret(260), null, days[n]];
+    m.latest.f[p] = [nav(n), 50 + i * 5 + n * 0.1 * (i % 4), ym(days[n]), ty, ret(130), ret(260), 10 + i, days[n], ret(21), ret(63)];
+    (m["2024-11-13"] ||= {})[p] = [nav(-500)];   // snapshot 2 tahun lalu untuk return 2 th Fund Evaluator
   }
   const own = ["1000", "1004", "1008"], rf = { s: 4.75, l: 6.5 }, s = JSON.parse(JSON.stringify(F.slimOf(m, rf, own))), R = JSON.parse(JSON.stringify(F.rateAll(m, rf)));
   assert.ok(Object.keys(R.y1).length > 20, "pasar sintetis menghasilkan rating");
   for (const id of own) { assert.ok(s.rt.y1[id], "produk kita berating"); assert.deepEqual(s.rt.y1[id], R.y1[id]); assert.deepEqual(s.rt.p6[id], R.p6[id]); assert.deepEqual(s.rt.q.y1[id], R.q.y1[id]); assert.deepEqual(s.rt.flow[id], R.flow[id]); }
   assert.deepEqual(Object.keys(s.m.latest.f).sort(), own, "hanya produk kita yang ikut");
   assert.deepEqual(s.ktop, JSON.parse(JSON.stringify(F.kTopOf(R, m.latest))));
+  // Fund Evaluator: peringkat pasar produk kita ikut data ringkas, n = jumlah produk pasar yang lolos
+  const EVf = F.evOf(m);
+  assert.ok(EVf.t.Saham.n >= 10, "pasar sintetis punya produk lolos");
+  assert.ok(Object.values(s.rt.ev.t).some((x) => Object.keys(x.f).length), "produk kita ikut");
+  for (const t of Object.keys(EVf.t)) {
+    assert.equal(s.rt.ev.t[t].n, EVf.t[t].n, "n tetap jumlah pasar");
+    for (const [id, r] of Object.entries(s.rt.ev.t[t].f)) { assert.ok(own.includes(id)); assert.deepEqual(r, EVf.t[t].rows.find((x) => x.id === id).r); }
+  }
+  assert.equal(s.rt.ev.at, EVf.at);
   const fri = days.filter((d) => new Date(d + "T00:00:00Z").getUTCDay() === 5).slice(-53);
   for (const id of own) assert.deepEqual(F.riskOf(fri.map((d) => s.m[d][id]?.[0]), 0.05), F.riskOf(fri.map((d) => m[d][id][0]), 0.05));
   for (const t of ["Saham", "Pasar Uang"]) for (const from of ["2025-11-13", "2026-05-02", "2026-11-12", "2030-01-01"]) {
     F.set(m, null); const a = F.catSeries(t, from); F.set(s.m, s.cat); const b = F.catSeries(t, from);
     assert.equal(b.length, a.length, `median ${t} sejak ${from}`); a.forEach((x, i) => { assert.equal(b[i].d, x.d); assert.ok(Math.abs(b[i].v - x.v) <= 0.005 + 1e-9); });
   }
+}
+/* ---------- Fund Evaluator: peringkat return 6 periode per jenis ---------- */
+{
+  const E = new Function("const ok=v=>v!=null&&isFinite(v);const KC={maxLag:4};const TYPES=[\"Pasar Uang\",\"Pendapatan Tetap\",\"Campuran\",\"Saham\",\"Indeks\"];" +
+    grab("const RATED=", "const starTxt") + grab("const EV_P=", "// EV:end") + ";return {evD2,evRet2y,evScore,evRank,evQ,evOf,EV_SLUG};")();
+  const mk = (id, a) => ({ id, ret: { m1: a[0], m3: a[1], m6: a[2], y1: a[3], y2: a[4], y3: a[5] } });
+  let rk = E.evRank([mk("a", [5, 5, 5, 5, 5, 5]), mk("b", [3, 3, 3, 3, 3, 3]), mk("c", [3, 1, 1, 1, 1, 1]), mk("d", [1, 4, 4, 4, 4, 4])]);
+  assert.deepEqual(rk.map((x) => x.id), ["a", "d", "b", "c"]);
+  assert.deepEqual(rk.find((x) => x.id === "b").r, [2, 3, 3, 3, 3, 3], "return sama -> peringkat sama");
+  assert.deepEqual(rk.find((x) => x.id === "c").r, [2, 4, 4, 4, 4, 4]);
+  assert.equal(rk[0].s, 6);
+  rk = E.evRank([mk("y", [2, 1, 1, 1, 1, 8]), mk("x", [1, 1, 1, 1, 1, 9])]);   // skor sama 7 -> 3T lebih baik di atas
+  assert.deepEqual(rk.map((x) => [x.id, x.s]), [["x", 7], ["y", 7]]);
+  assert.equal(E.evScore([1, 1, 1, 9, 9, 9], 20).tr, 1);
+  assert.equal(E.evScore([9, 9, 9, 1, 1, 1], 20).tr, -1);
+  assert.equal(E.evScore([5, 5, 5, 8, 8, 8], 20).tr, 0);     // d = .15
+  assert.equal(E.evScore([1, 1, 1, 6, 6, 6], 20).tr, 1);     // d = .25 tepat
+  assert.deepEqual([1, 5, 6, 10, 11, 15, 16, 20].map((k) => E.evQ(k, 20)), [1, 1, 2, 2, 3, 3, 4, 4]);
+  assert.deepEqual(Object.values(E.EV_SLUG), ["Pasar Uang", "Pendapatan Tetap", "Campuran", "Saham", "Indeks"]);
+  // pasar kecil: [NAB, AUM miliar, bulan AUM, jenis, 6B, 1T, 3T, tgl NAB, 1B, 3B]
+  const row = (nav, aum, ty, y3, d = "2026-12-16") => [nav, aum, 202611, ty, 3, 4, y3, d, 1, 2];
+  const mm = {
+    latest: { at: "2026-12-16T10:00:00Z", types: ["Saham", "Pasar Uang"], f: {
+      p1: row(150, 50, 0, 10), p2: row(120, 60, 0, 9), p3: row(130, 50, 0, null), p4: row(130, 9, 0, 10),
+      p5: row(130, 50, 0, 10, "2026-12-10"), p6: row(130, 50, 0, 10), p7: row(110, 20, 1, 15),
+      p8: row(130, 50, 0, 10, "2027-06-01") } },   // p8: tanggal NAB salah (masa depan) tidak boleh membuat produk lain dianggap telat
+    "2024-12-31": { p1: [100], p2: [100], p3: [100], p4: [100], p5: [100], p7: [100], p8: [100] },
+    "2025-06-30": { p1: [120], p2: [110], p6: [100], p7: [105] },
+  };
+  assert.equal(E.evD2(mm), "2024-12-31");
+  assert.ok(Math.abs(E.evRet2y(mm, "p1", "2024-12-31") - 50) < 1e-9);
+  assert.equal(E.evRet2y(mm, "p6", "2024-12-31"), null, "tanpa NAB 2 tahun lalu");
+  const ev = E.evOf(mm);
+  assert.deepEqual(ev.t.Saham.rows.map((x) => x.id), ["p1", "p2"], "tanpa 3T, AUM < 10 M, NAB telat, tanpa NAB lama: tidak masuk");
+  assert.equal(ev.t.Saham.n, 2);
+  assert.equal(ev.t.Saham.rows[0].aum, 50e9);
+  assert.equal(ev.t["Pasar Uang"].n, 1);
+  assert.deepEqual(ev.t.Indeks, { n: 0, rows: [] });
+  assert.equal(ev.d2, "2024-12-31");
+  const thin = { latest: mm.latest };
+  assert.equal(E.evD2(thin), null, "snapshot 2 tahun tidak ada");
+  assert.equal(E.evOf(thin).t.Saham.n, 0);
 }
 /* ---------- semua reksa dana di pasar: /api/xfund (NAB 1 th + portofolio dari Bareksa, disimpan 12 jam) ---------- */
 {
