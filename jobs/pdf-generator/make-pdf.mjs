@@ -18,8 +18,8 @@ console.log(`Fund Insight: ${FUND}\nBond Insight: ${BOND}`);
 const browser = await chromium.launch();
 const keep = [], result = {};
 
-/** kind: awalan nama file. ids: kode produk. open: halaman yang punya fungsi pdf(). ready: tanda data halaman sudah termuat. */
-async function make(kind, ids, open, ready) {
+/** kind: awalan nama file. ids: kode produk. open: halaman yang punya fungsi pembuat PDF. ready: tanda data halaman sudah termuat. fn: nama fungsi itu (dipanggil fn([id])). */
+async function make(kind, ids, open, ready, fn = 'pdf') {
   let ok = 0; const fail = [];
   const page = await browser.newPage();
   try {
@@ -28,7 +28,7 @@ async function make(kind, ids, open, ready) {
     await page.evaluate(() => { window.print = () => { }; });          // pdf() halaman memanggil window.print(); di sini cukup susunan halamannya
     for (const id of ids) {
       try {
-        const pages = await page.evaluate(async (id) => { document.getElementById('pdfout').innerHTML = ''; await pdf([id]); await document.fonts.ready; return document.querySelectorAll('#pdfout .pg-a4').length; }, id);
+        const pages = await page.evaluate(async ([id, fn]) => { document.getElementById('pdfout').innerHTML = ''; await window[fn]([id]); await document.fonts.ready; return document.querySelectorAll('#pdfout .pg-a4').length; }, [id, fn]);
         if (!pages) { fail.push(id + ' (belum ada data)'); continue; }
         await page.pdf({ path: `out/${kind}-${id}.pdf`, preferCSSPageSize: true, printBackground: true });
         ok++;
@@ -62,6 +62,11 @@ try {
   slimOk = await slim(ids[0]);
   await make('fund', ids, `${FUND}/p/${ids[0]}`, () => typeof funds !== 'undefined' && funds.length > 0 && typeof pdf === 'function');
 } catch (e) { console.log('fund: GAGAL - ' + (e.message || e)); result.fund = { ok: 0 }; }
+// Fund Evaluator: satu PDF per jenis (produk kita, peringkat seluruh pasar dari data ringkas). Gagal di sini tidak menggagalkan job.
+const EV_SLUGS = ['pasar-uang', 'pendapatan-tetap', 'campuran', 'saham', 'indeks'];
+EV_SLUGS.forEach((s) => keep.push(`eval-${s}.pdf`));
+try { await make('eval', EV_SLUGS, `${FUND}/e/saham`, () => typeof RT !== 'undefined' && RT && RT.ev && typeof evalPdf === 'function', 'evalPdf'); }
+catch (e) { console.log('eval: GAGAL - ' + (e.message || e)); }
 try {
   const ids = (await getJson(BOND + '/data/bonds.json')).bonds.map((b) => String(b.code)).filter((c) => /^[A-Za-z0-9_-]{2,40}$/.test(c));
   ids.forEach((id) => keep.push(`bond-${id}.pdf`)); listed++;
