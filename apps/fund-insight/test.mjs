@@ -28,6 +28,23 @@ const page = await r.text();
 assert.match(page, /window\.NAS_VIEW="quiz";/);
 assert.match(page, /<base href="\/">/, "fetch relatif tetap ke /api/... ");
 
+/* ---------- Fund Evaluator: link nasabah per jenis (tanpa login) & PDF-nya ---------- */
+r = await call("/e/saham");
+assert.equal(r.status, 200);
+const ep = await r.text();
+assert.match(ep, /window\.NAS_VIEW="eval";window\.EV_TYPE="Saham";/);
+assert.match(ep, /<base href="\/">/);
+for (const bad of ["/e/xyz", "/e/Saham", "/e/", "/e/saham/x"]) assert.equal((await call(bad)).status, 404, bad);
+r = await call("/pdf/eval-saham");
+assert.equal(r.status, 302);
+assert.equal(r.headers.get("location"), O + "/e/saham", "tanpa rilis PDF: ke halaman nasabah");
+assert.equal((await call("/pdf/eval-xyz")).status, 404);
+{
+  const { EV_SLUG } = await import("./worker.js");
+  assert.deepEqual(Object.keys(EV_SLUG), ["pasar-uang", "pendapatan-tetap", "campuran", "saham", "indeks"]);
+  assert.ok(page.includes("const EV_SLUG=" + JSON.stringify(EV_SLUG)), "slug worker = slug halaman");
+}
+
 /* ---------- proposal: hanya pengguna masuk (atau kunci admin) yang bisa membuat ---------- */
 r = await post("/api/proposal", { ids: ["2914"] }, { origin: O });
 assert.equal(r.status, 401, "tanpa login ditolak");
