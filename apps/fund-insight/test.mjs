@@ -228,8 +228,9 @@ assert.equal(qzScore([1, 3, 3, 3, 3, 3]).p, "m", "dana dipakai 1–3 tahun -> pa
   const mm = {
     latest: { at: "2026-12-16T10:00:00Z", types: ["Saham", "Pasar Uang"], f: {
       p1: row(150, 50, 0, 10), p2: row(120, 60, 0, 9), p3: row(130, 50, 0, null), p4: row(130, 9, 0, 10),
-      p5: row(130, 50, 0, 10, "2026-12-10"), p6: row(130, 50, 0, 10), p7: row(110, 20, 1, 15) } },
-    "2024-12-31": { p1: [100], p2: [100], p3: [100], p4: [100], p5: [100], p7: [100] },
+      p5: row(130, 50, 0, 10, "2026-12-10"), p6: row(130, 50, 0, 10), p7: row(110, 20, 1, 15),
+      p8: row(130, 50, 0, 10, "2027-06-01") } },   // p8: tanggal NAB salah (masa depan) tidak boleh membuat produk lain dianggap telat
+    "2024-12-31": { p1: [100], p2: [100], p3: [100], p4: [100], p5: [100], p7: [100], p8: [100] },
     "2025-06-30": { p1: [120], p2: [110], p6: [100], p7: [105] },
   };
   assert.equal(E.evD2(mm), "2024-12-31");

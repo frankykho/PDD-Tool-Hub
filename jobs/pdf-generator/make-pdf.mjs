@@ -64,9 +64,10 @@ try {
 } catch (e) { console.log('fund: GAGAL - ' + (e.message || e)); result.fund = { ok: 0 }; }
 // Fund Evaluator: satu PDF per jenis (produk kita, peringkat seluruh pasar dari data ringkas). Gagal di sini tidak menggagalkan job.
 const EV_SLUGS = ['pasar-uang', 'pendapatan-tetap', 'campuran', 'saham', 'indeks'];
-EV_SLUGS.forEach((s) => keep.push(`eval-${s}.pdf`));
 try { await make('eval', EV_SLUGS, `${FUND}/e/saham`, () => typeof RT !== 'undefined' && RT && RT.ev && typeof evalPdf === 'function', 'evalPdf'); }
 catch (e) { console.log('eval: GAGAL - ' + (e.message || e)); }
+// PDF jenis yang kini tanpa produk kita dihapus dari rilis (peringkat lama tidak boleh tetap dibagikan); gagal karena hal lain: PDF lama dipertahankan
+EV_SLUGS.filter((s) => !result.eval || !result.eval.fail.includes(s + ' (belum ada data)')).forEach((s) => keep.push(`eval-${s}.pdf`));
 try {
   const ids = (await getJson(BOND + '/data/bonds.json')).bonds.map((b) => String(b.code)).filter((c) => /^[A-Za-z0-9_-]{2,40}$/.test(c));
   ids.forEach((id) => keep.push(`bond-${id}.pdf`)); listed++;
