@@ -178,6 +178,47 @@ assert.equal(qzScore([1, 3, 3, 3, 3, 3]).p, "m", "dana dipakai 1–3 tahun -> pa
     assert.equal(b.length, a.length, `median ${t} sejak ${from}`); a.forEach((x, i) => { assert.equal(b[i].d, x.d); assert.ok(Math.abs(b[i].v - x.v) <= 0.005 + 1e-9); });
   }
 }
+/* ---------- Fund Evaluator: peringkat return 6 periode per jenis ---------- */
+{
+  const E = new Function("const ok=v=>v!=null&&isFinite(v);const KC={maxLag:4};const TYPES=[\"Pasar Uang\",\"Pendapatan Tetap\",\"Campuran\",\"Saham\",\"Indeks\"];" +
+    grab("const RATED=", "const starTxt") + grab("const EV_P=", "// EV:end") + ";return {evD2,evRet2y,evScore,evRank,evQ,evOf,EV_SLUG};")();
+  const mk = (id, a) => ({ id, ret: { m1: a[0], m3: a[1], m6: a[2], y1: a[3], y2: a[4], y3: a[5] } });
+  let rk = E.evRank([mk("a", [5, 5, 5, 5, 5, 5]), mk("b", [3, 3, 3, 3, 3, 3]), mk("c", [3, 1, 1, 1, 1, 1]), mk("d", [1, 4, 4, 4, 4, 4])]);
+  assert.deepEqual(rk.map((x) => x.id), ["a", "d", "b", "c"]);
+  assert.deepEqual(rk.find((x) => x.id === "b").r, [2, 3, 3, 3, 3, 3], "return sama -> peringkat sama");
+  assert.deepEqual(rk.find((x) => x.id === "c").r, [2, 4, 4, 4, 4, 4]);
+  assert.equal(rk[0].s, 6);
+  rk = E.evRank([mk("y", [2, 1, 1, 1, 1, 8]), mk("x", [1, 1, 1, 1, 1, 9])]);   // skor sama 7 -> 3T lebih baik di atas
+  assert.deepEqual(rk.map((x) => [x.id, x.s]), [["x", 7], ["y", 7]]);
+  assert.equal(E.evScore([1, 1, 1, 9, 9, 9], 20).tr, 1);
+  assert.equal(E.evScore([9, 9, 9, 1, 1, 1], 20).tr, -1);
+  assert.equal(E.evScore([5, 5, 5, 8, 8, 8], 20).tr, 0);     // d = .15
+  assert.equal(E.evScore([1, 1, 1, 6, 6, 6], 20).tr, 1);     // d = .25 tepat
+  assert.deepEqual([1, 5, 6, 10, 11, 15, 16, 20].map((k) => E.evQ(k, 20)), [1, 1, 2, 2, 3, 3, 4, 4]);
+  assert.deepEqual(Object.values(E.EV_SLUG), ["Pasar Uang", "Pendapatan Tetap", "Campuran", "Saham", "Indeks"]);
+  // pasar kecil: [NAB, AUM miliar, bulan AUM, jenis, 6B, 1T, 3T, tgl NAB, 1B, 3B]
+  const row = (nav, aum, ty, y3, d = "2026-12-16") => [nav, aum, 202611, ty, 3, 4, y3, d, 1, 2];
+  const mm = {
+    latest: { at: "2026-12-16T10:00:00Z", types: ["Saham", "Pasar Uang"], f: {
+      p1: row(150, 50, 0, 10), p2: row(120, 60, 0, 9), p3: row(130, 50, 0, null), p4: row(130, 9, 0, 10),
+      p5: row(130, 50, 0, 10, "2026-12-10"), p6: row(130, 50, 0, 10), p7: row(110, 20, 1, 15) } },
+    "2024-12-31": { p1: [100], p2: [100], p3: [100], p4: [100], p5: [100], p7: [100] },
+    "2025-06-30": { p1: [120], p2: [110], p6: [100], p7: [105] },
+  };
+  assert.equal(E.evD2(mm), "2024-12-31");
+  assert.ok(Math.abs(E.evRet2y(mm, "p1", "2024-12-31") - 50) < 1e-9);
+  assert.equal(E.evRet2y(mm, "p6", "2024-12-31"), null, "tanpa NAB 2 tahun lalu");
+  const ev = E.evOf(mm);
+  assert.deepEqual(ev.t.Saham.rows.map((x) => x.id), ["p1", "p2"], "tanpa 3T, AUM < 10 M, NAB telat, tanpa NAB lama: tidak masuk");
+  assert.equal(ev.t.Saham.n, 2);
+  assert.equal(ev.t.Saham.rows[0].aum, 50e9);
+  assert.equal(ev.t["Pasar Uang"].n, 1);
+  assert.deepEqual(ev.t.Indeks, { n: 0, rows: [] });
+  assert.equal(ev.d2, "2024-12-31");
+  const thin = { latest: mm.latest };
+  assert.equal(E.evD2(thin), null, "snapshot 2 tahun tidak ada");
+  assert.equal(E.evOf(thin).t.Saham.n, 0);
+}
 /* ---------- semua reksa dana di pasar: /api/xfund (NAB 1 th + portofolio dari Bareksa, disimpan 12 jam) ---------- */
 {
   const { parseNav, xfund } = await import("./worker.js");
