@@ -213,6 +213,11 @@
     font-weight:700; padding:5px 10px; border-radius:8px; cursor:pointer;
   }
   .slide-edit-actions{ display:flex; gap:8px; }
+  .btn-focus-slide{
+    border:1px solid var(--line); background:#fff; color:var(--ink, #17251d); font-size:11px;
+    font-weight:700; padding:5px 10px; border-radius:8px; cursor:pointer;
+  }
+  .focus-tag{ display:inline-block; align-self:flex-start; font-size:11px; font-weight:700; color:#15803d; background:#e9f7ee; border-radius:6px; padding:2px 6px; margin:4px 0; white-space:nowrap; }
   .btn-save-slide{
     flex:1; border:none; background:var(--brand-green); color:#fff; font-size:12.5px;
     font-weight:800; padding:9px; border-radius:8px; cursor:pointer;
@@ -337,7 +342,7 @@ import {
 import { firebaseConfig } from "./firebase-config.js";
 import { hubSignIn, hubApiToken } from "./hub-auth.js";
 import { compressImage, blobToBase64, extForMime } from "./image-utils.js";
-import { annotate } from "./annotate.js";
+import { annotate, pickFocus } from "./annotate.js";
 import { commitImages, hasToken, setToken, clearToken, testConnection, isGithubImage } from "./github-store.js";
 import { GITHUB } from "./github-config.js";
 
@@ -445,6 +450,7 @@ function renderPendingCard(id, data){
       imgHtml = `<img src="${escapeHtml(image)}" alt="Langkah ${i + 1}" class="pending-step-img" data-full="${escapeHtml(image)}" onerror="this.style.display='none'">`;
     }
     const titleHtml = title ? `<b class="pending-step-title">${escapeHtml(title)}</b>` : '';
+    if(imgHtml && !isSimple && s.focus) imgHtml += FOCUS_TAG;
     return `<li>${imgHtml}<div translate="no"><b>${i + 1}.</b>${titleHtml}${escapeHtml(body)}</div></li>`;
   }).join('');
 
@@ -577,11 +583,11 @@ async function approveSubmission(pendingId, data, onProgress = () => {}){
     id: uid('topic'),
     title: data.topicTitle,
     slides: steps.map(s => {
-      const title = (s.title || '').trim();
+      const title = (s.title || '').trim(), fz = s.image && s.focus ? { focus: s.focus } : {};
       if(title){
-        return { image: s.image || '', title, desc: s.desc !== undefined ? s.desc : (s.text || '') };
+        return { image: s.image || '', title, desc: s.desc !== undefined ? s.desc : (s.text || ''), ...fz };
       }
-      return { image: s.image || '', text: s.text !== undefined ? s.text : (s.desc || '') };
+      return { image: s.image || '', text: s.text !== undefined ? s.text : (s.desc || ''), ...fz };
     })
   };
   await updateDoc(catRef, {
@@ -686,8 +692,9 @@ function listenCategories(){
   });
 }
 
+const FOCUS_TAG = '<span class="focus-tag">◎ Fokus dipasang</span>';
 function renderSlideDetailHtml(slide, i, topicId){
-  const image = slide.image || '';
+  const image = slide.image || '', focus = image && slide.focus ? JSON.stringify(slide.focus) : '';
   const title = slide.title || '';
   const body = slide.text !== undefined ? slide.text : (slide.desc || '');
   const imgHtml = image
@@ -695,9 +702,9 @@ function renderSlideDetailHtml(slide, i, topicId){
     : '';
   const titleHtml = title ? `<b class="pending-step-title">${escapeHtml(title)}</b>` : '';
   return `
-    <li class="slide-detail-row" data-new-image="${escapeHtml(image)}">
+    <li class="slide-detail-row" data-new-image="${escapeHtml(image)}" data-focus="${escapeHtml(focus)}">
       <div class="slide-view-mode">
-        ${imgHtml}
+        ${imgHtml}${focus ? FOCUS_TAG : ''}
         <div class="slide-view-text" translate="no"><b>${i + 1}.</b>${titleHtml}${escapeHtml(body)}${slide.tip ? `<br><small style="color:var(--sub)">💡 ${escapeHtml(slide.tip)}</small>` : ''}</div>
         <button type="button" class="btn-edit-slide" data-topic-id="${escapeHtml(topicId)}" data-slide-index="${i}">Edit</button>
       </div>
@@ -707,6 +714,7 @@ function renderSlideDetailHtml(slide, i, topicId){
         <div class="slide-edit-image-status"></div>
         <div class="slide-edit-image-preview" style="${image ? '' : 'display:none;'}">
           <img alt="preview" class="pending-step-img" src="${escapeHtml(image)}" data-full="${escapeHtml(image)}">
+          <button type="button" class="btn-focus-slide">Atur fokus</button>
           <button type="button" class="btn-remove-slide-image">Hapus gambar</button>
         </div>
         <textarea class="slide-edit-body" placeholder="Jelaskan langkah ini...">${escapeHtml(body)}</textarea>
@@ -984,8 +992,9 @@ function renderManageCategory(catId, cat, index, allDocs){
       const statusEl = li.querySelector('.slide-edit-image-status');
       statusEl.textContent = 'Menyimpan gambar ke GitHub...';
       try{
-        const { url, previewUrl } = await uploadImageToGithub(file);
+        const { url, previewUrl, focus } = await uploadImageToGithub(file);
         li.dataset.newImage = url;
+        li.dataset.focus = focus ? JSON.stringify(focus) : '';
         const previewBox = li.querySelector('.slide-edit-image-preview');
         const previewImg = previewBox.querySelector('img');
         previewImg.src = previewUrl;
@@ -1005,11 +1014,29 @@ function renderManageCategory(catId, cat, index, allDocs){
     btn.onclick = () => {
       const li = btn.closest('.slide-detail-row');
       li.dataset.newImage = '';
+      li.dataset.focus = '';
       li.querySelector('.slide-edit-image-preview').style.display = 'none';
       const fileInput = li.querySelector('.slide-edit-image-file');
       fileInput.style.display = 'block';
       fileInput.value = '';
       li.querySelector('.slide-edit-image-status').textContent = '';
+    };
+  });
+
+  // fokus: bagian gambar yang tampil diperbesar di tutorial (gambar tidak diubah)
+  box.querySelectorAll('.btn-focus-slide').forEach(btn => {
+    btn.onclick = async () => {
+      const li = btn.closest('.slide-detail-row'), statusEl = li.querySelector('.slide-edit-image-status');
+      const src = li.querySelector('.slide-edit-image-preview img').src;
+      try{
+        const f = await pickFocus(src, li.dataset.focus ? JSON.parse(li.dataset.focus) : null);
+        if(f === undefined) return;
+        li.dataset.focus = f ? JSON.stringify(f) : '';
+        statusEl.textContent = 'Fokus diubah. Klik Simpan.';
+      }catch(err){
+        console.error(err);
+        statusEl.textContent = err.message || 'Gambar tidak bisa dibuka.';
+      }
     };
   });
 
@@ -1022,6 +1049,7 @@ function renderManageCategory(catId, cat, index, allDocs){
       const newBody = li.querySelector('.slide-edit-body').value.trim();
       const newTip = li.querySelector('.slide-edit-tip').value.trim().slice(0, 200);
       const newImage = li.dataset.newImage !== undefined ? li.dataset.newImage : '';
+      const focus = newImage && li.dataset.focus ? JSON.parse(li.dataset.focus) : null;
 
       btn.disabled = true;
       btn.textContent = 'Menyimpan...';
@@ -1037,6 +1065,7 @@ function renderManageCategory(catId, cat, index, allDocs){
         slides[slideIndex] = {
           ...(newTitle ? { image: newImage, title: newTitle, desc: newBody } : { image: newImage, text: newBody }),
           ...(newTip ? { tip: newTip } : {}),
+          ...(focus ? { focus } : {}),
         };
         freshItems[topicIdx] = { ...freshItems[topicIdx], slides };
         await updateDoc(catRef, { items: freshItems });
