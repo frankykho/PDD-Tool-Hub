@@ -111,6 +111,8 @@ assert.ok(fs.readFileSync(new URL("./site/annotate.js", import.meta.url), "utf8"
   assert.equal(TOPICS[1].steps[0].focus, null, 'langkah lama tanpa fokus');
   assert.deepEqual([login.steps[1].title, login.steps[1].text, login.steps[1].image, login.steps[1].tip], ['Klik Log In', 'Tekan tombolnya', '', 'Jangan bagikan password'], 'format lama judul+desc, tip baru, URL gambar berbahaya dibuang');
   assert.equal(login.thumb, 'https://t.test/1.webp');
+  assert.deepEqual(login.thumbFocus, { x: .1, y: .2, w: .5, h: .25 }, 'gambar kecil daftar memakai fokus langkah bergambar pertama');
+  assert.equal(TOPICS[1].thumbFocus, null, 'tanpa gambar/fokus');
   assert.equal(login.key, 'cat-1-a6in3/topic_9iz2siz', 'kunci statistik sama dengan versi lama');
   assert.deepEqual(TOPICS[2].keywords, ['sell', 'jual'], 'kata kunci boleh teks berkoma');
   assert.equal(P.stepLabel(login.steps[0], 0), 'Masukkan User ID Anda');

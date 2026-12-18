@@ -168,6 +168,9 @@ main{ display:block; min-height:calc(100vh - var(--hdr) - 200px); outline:0; }
 /* screenshot ditampilkan utuh (tidak dipotong) di area abu-abu */
 .thumb img{ position:absolute; inset:10px; width:calc(100% - 20px); height:calc(100% - 20px); object-fit:contain; filter:drop-shadow(0 2px 6px rgba(16,32,24,.12)); }
 .lcard .thumb img{ inset:4px; width:calc(100% - 8px); height:calc(100% - 8px); }
+/* gambar kecil berfokus: bagian fokus langkah pertama memenuhi kotak (posisi dari fitImg) */
+.thumb.fz img,.lcard .thumb.fz img{ inset:auto; max-width:none; object-fit:fill; filter:none; opacity:0; }
+.thumb.fz img.fit{ opacity:1; }
 .tcard-b{ padding:14px 16px 16px; display:flex; flex-direction:column; gap:4px; flex:1 1 auto; }
 .tcard .cat{ font-size:12px; font-weight:600; color:var(--pri); text-transform:none; }
 .tcard h3{ margin:0; font-size:15.5px; font-weight:600; line-height:1.35; letter-spacing:-.005em; }
@@ -254,7 +257,7 @@ main{ display:block; min-height:calc(100vh - var(--hdr) - 200px); outline:0; }
 .track{ display:flex; height:100%; transition:transform .35s var(--ease); will-change:transform; }
 .slide{ flex:0 0 100%; height:100%; display:flex; align-items:center; justify-content:center; padding:20px; position:relative; min-height:0; }
 .slide img{ display:block; max-width:100%; max-height:100%; width:auto; height:auto; min-height:0; object-fit:contain; border-radius:14px; box-shadow:0 1px 3px rgba(16,32,24,.08),0 8px 24px rgba(16,32,24,.10); cursor:zoom-in; background:var(--surf); }
-/* langkah berfokus: bingkai penuh, gambar diperbesar & digeser ke kotak fokus (layoutFocus) */
+/* langkah berfokus: bingkai penuh, gambar diperbesar & digeser ke kotak fokus (fitImg) */
 .fwin{ position:relative; width:100%; height:100%; overflow:hidden; border-radius:14px; background:var(--surf); box-shadow:0 1px 3px rgba(16,32,24,.08),0 8px 24px rgba(16,32,24,.10); }
 .slide .fwin img{ position:absolute; max-width:none; max-height:none; border-radius:0; box-shadow:none; opacity:0; }
 .slide .fwin img.fit{ opacity:1; }
@@ -558,6 +561,7 @@ function build(list){
       const kw = Array.isArray(t.keywords) ? t.keywords : String(t.keywords || '').split(',');
       return { id: t.id, cat, key: `${c.id}/${t.id}`, title: t.title || 'Tanpa judul', desc: String(t.desc || '').trim(),
         keywords: kw.map((x) => String(x).trim()).filter(Boolean), steps, thumb: (steps.find((s) => s.image) || {}).image || '',
+        thumbFocus: (steps.find((s) => s.image) || {}).focus || null,
         slug: `${slugify(t.title)}-${shortId(t.id)}` };
     });
     return cat;
@@ -659,7 +663,7 @@ function post(path, body){
 }
 
 /* ========================= KOMPONEN ========================= */
-const thumbHtml = (t) => `<div class="thumb">${t.thumb ? `<img src="${esc(t.thumb)}" alt="" loading="lazy" decoding="async">` : ic('image')}</div>`;
+const thumbHtml = (t) => `<div class="thumb${t.thumb && t.thumbFocus ? ' fz' : ''}">${t.thumb ? `<img src="${esc(t.thumb)}" alt="" loading="lazy" decoding="async"${t.thumbFocus ? fAttr(t.thumbFocus) : ''}>` : ic('image')}</div>`;
 const tCard = (t, cls = '', showCat = true) => `<a class="tcard ${cls}" href="${esc(href(tutPath(t)))}" data-link>${thumbHtml(t)}<div class="tcard-b">${showCat ? `<span class="cat" translate="no">${esc(t.cat.title)}</span>` : ''}<h3 translate="no">${esc(t.title)}</h3>${t.desc ? `<p translate="no">${esc(t.desc)}</p>` : ''}<span class="meta">${ic('list', 'ic ic-sm')}${t.steps.length} langkah</span></div></a>`;
 const cCard = (c) => `<a class="ccard" href="${esc(href(catPath(c)))}" data-link><span class="ccard-ic"${c.tint && !(window.tutIcon && window.tutIcon(c.icon)) ? ` style="background:${c.tint}"` : ''}>${catIcon(c)}</span><h3 translate="no">${esc(c.title)}</h3>${c.desc ? `<p translate="no">${esc(c.desc)}</p>` : ''}<span class="meta">${c.topics.length} topik</span></a>`;
 const lCard = (t) => `<a class="lcard" href="${esc(href(tutPath(t)))}" data-link>${thumbHtml(t)}<span><b translate="no">${esc(t.title)}</b><small>Lihat tutorial →</small></span></a>`;
@@ -826,7 +830,7 @@ function viewTut(t){
         <section class="stage" id="stage">
           ${n ? `<div class="stage-flex" id="stage-run">
             <div class="media" id="media"><div class="track" id="track">${t.steps.map((s, i) => `<div class="slide${s.focus ? ' fz' : ''}" role="group" aria-roledescription="langkah" aria-label="Langkah ${i + 1} dari ${n}">${s.image
-              ? `${s.focus ? '<div class="fwin">' : ''}<img src="${esc(s.image)}" alt="${esc(`Langkah ${i + 1}: ${stepLabel(s, i)}`)}" ${i < 2 ? '' : 'loading="lazy"'} decoding="async" data-zoom${s.focus ? ` data-fz="${i}"` : ''} translate="no">${s.focus ? '</div>' : ''}`
+              ? `${s.focus ? '<div class="fwin">' : ''}<img src="${esc(s.image)}" alt="${esc(`Langkah ${i + 1}: ${stepLabel(s, i)}`)}" ${i < 2 ? '' : 'loading="lazy"'} decoding="async" data-zoom${s.focus ? fAttr(s.focus) : ''} translate="no">${s.focus ? '</div>' : ''}`
               : `<div class="ph">${ic('image')}Gambar untuk langkah ini belum tersedia</div>`}</div>`).join('')}</div>
               <button type="button" class="zoom-hint" id="zoom-btn" title="Perbesar">${ic('zoom', 'ic ic-sm')}<span>Perbesar</span></button></div>
             <div class="meta-row"><span id="m-step"></span><span id="m-pct"></span></div>
@@ -849,27 +853,28 @@ function mountTut(t){
   // gambar pertama mendatar (mis. screenshot web) -> susunan atas-bawah di desktop
   const im = main.querySelector('.slide img'), tut = main.querySelector('.tut');
   if(im && tut){ const f = () => tut.classList.toggle('wide', im.naturalWidth > im.naturalHeight); im.complete ? f() : im.addEventListener('load', f, { once: true }); }
-  if(fzRO){ fzRO.disconnect(); fzRO = null; }
-  if(main.querySelector('.fwin')){
-    main.querySelectorAll('.fwin img').forEach((x) => {
-      x.addEventListener('load', layoutFocus);
-      // gambar gagal dimuat (mis. selama deploy): lepas bingkai fokus supaya tampil seperti langkah biasa, bukan bingkai kosong
-      x.addEventListener('error', () => { const w = x.parentNode; if(w && w.classList.contains('fwin')) w.replaceWith(x); }, { once: true });
-    });
-    fzRO = new ResizeObserver(layoutFocus); fzRO.observe($('media'));
-  }
 }
-let fzRO = null;
-function layoutFocus(){
-  if(!T) return;
-  main.querySelectorAll('.fwin img').forEach((im) => {
-    const f = T.steps[+im.dataset.fz]?.focus, box = im.parentNode;
-    if(!f || !im.naturalWidth || !box.clientWidth) return;
-    const r = fitFocus(box.clientWidth, box.clientHeight, im.naturalWidth, im.naturalHeight, f);
-    Object.assign(im.style, { width: r.w + 'px', height: r.h + 'px', left: r.x + 'px', top: r.y + 'px' });
-    im.classList.add('fit');
-  });
+/* gambar berfokus (langkah .fwin & gambar kecil daftar .thumb.fz): img[data-f="x,y,w,h"] diperbesar ke kotak fokus di dalam
+   wadahnya. Dihitung saat gambar termuat dan setiap ukuran wadah berubah (layar diputar, susunan desktop/HP). */
+const fAttr = (f) => ` data-f="${[f.x, f.y, f.w, f.h].join(',')}"`;
+function fitImg(im){
+  const [x, y, w, h] = im.dataset.f.split(',').map(Number), box = im.parentNode;
+  if(!im.naturalWidth || !box || !box.clientWidth) return;
+  const r = fitFocus(box.clientWidth, box.clientHeight, im.naturalWidth, im.naturalHeight, { x, y, w, h });
+  Object.assign(im.style, { width: r.w + 'px', height: r.h + 'px', left: r.x + 'px', top: r.y + 'px' });
+  im.classList.add('fit');
 }
+const fzRO = new ResizeObserver((es) => es.forEach((e) => {
+  if(!e.target.isConnected) return fzRO.unobserve(e.target);
+  e.target.querySelectorAll(':scope > img[data-f]').forEach(fitImg);
+}));
+document.addEventListener('load', (e) => { const im = e.target; if(im.tagName === 'IMG' && im.dataset.f){ fitImg(im); fzRO.observe(im.parentNode); } }, true);
+// gambar gagal dimuat (mis. selama deploy): lepas fokus supaya tampil seperti gambar biasa, bukan bingkai kosong
+document.addEventListener('error', (e) => {
+  const im = e.target; if(im.tagName !== 'IMG' || !im.dataset.f) return;
+  const w = im.parentNode; delete im.dataset.f;
+  if(w.classList.contains('fwin')) w.replaceWith(im); else w.classList.remove('fz');
+}, true);
 function goStep(i, { animate = true, url = true } = {}){
   if(!T || !T.steps.length) return;
   const n = T.steps.length;
@@ -926,7 +931,7 @@ function showDone({ url = true } = {}){
   const rel = related(T);
   $('stage-done').innerHTML = `<div class="done-card"><div class="done-ic">${ic('checkc')}</div><h2 tabindex="-1" id="done-h">Tutorial selesai</h2>
     <p>Kamu sudah menyelesaikan <b translate="no">${esc(T.title)}</b>. Sekarang coba langsung di aplikasi.</p>
-    <div class="done-a">${APP_LINK ? `<a class="btn btn-pri" href="${esc(APP_LINK)}" target="_blank" rel="noopener" data-open-app>${ic('ext', 'ic ic-sm')}${esc(APP_BTN)}</a>` : ''}<button type="button" class="btn" data-restart>${ic('redo', 'ic ic-sm')}Ulangi dari awal</button></div>
+    <div class="done-a">${APP_LINK ? `<a class="btn btn-pri" href="${esc(APP_LINK)}" target="_blank" rel="noopener" data-open-app>${ic('ext', 'ic ic-sm')}${esc(APP_BTN)}</a>` : ''}<a class="btn" href="${esc(href('/'))}" data-link>${ic('home', 'ic ic-sm')}Lihat tutorial lain</a><button type="button" class="btn" data-restart>${ic('redo', 'ic ic-sm')}Ulangi dari awal</button></div>
     <div class="fb live-only" data-fb><span>Apakah tutorial ini membantu?</span><div class="fb-b"><button type="button" class="btn btn-sm" data-v="up">${ic('up', 'ic ic-sm')}Ya</button><button type="button" class="btn btn-sm" data-v="down">${ic('down', 'ic ic-sm')}Tidak</button></div></div>
     ${rel.length ? `<div class="related"><h3>Tutorial terkait</h3><div class="ans-cards">${rel.map(lCard).join('')}</div></div>` : ''}
     <p class="legal">Semua investasi memiliki risiko. Materi ini bersifat edukasi penggunaan aplikasi, bukan ajakan membeli atau menjual.</p></div>`;

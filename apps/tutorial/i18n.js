@@ -370,6 +370,7 @@ export default {
   "Kamu sudah menyelesaikan": "You have completed",
   "Sekarang coba langsung di aplikasi": "Now try it in the app",
   "Ulangi dari awal": "Start over",
+  "Lihat tutorial lain": "See other tutorials",
   "Tutorial terkait": "Related tutorials",
   "Lihat tutorial →": "View tutorial →",
   "Hasil pencarian (bukan jawaban AI)": "Search results (not an AI answer)",
