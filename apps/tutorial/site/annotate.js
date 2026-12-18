@@ -10,7 +10,9 @@
 // =============================================================================
 
 const RED = '#E5322D', GREEN = '#16A34A', GREEN_FILL = 'rgba(22,163,74,.12)';
-const MIN_FOCUS = 0.15;   // sisi kotak fokus minimal 15% lebar gambar (perbesaran maks ±6x)
+const MIN_FOCUS = 0.15;
+// ukuran coretan (pengali tebal garis, besar nomor, kotak sensor); pilihan terakhir diingat browser
+const SIZES = [['Tipis', .6], ['Sedang', 1], ['Tebal', 1.6], ['Sangat tebal', 2.3]], SIZE_KEY = 'ann-size';   // sisi kotak fokus minimal 15% lebar gambar (perbesaran maks ±6x)
 const MAX_W = 1600;   // kanvas kerja; hasil akhir tetap dikecilkan ke 1080px oleh compressImage
 
 function css(){
@@ -29,6 +31,7 @@ function css(){
   .ann-wrap{overflow:auto;padding:10px;background:#f2f5f3;display:flex;justify-content:center}
   .ann canvas{max-width:100%;max-height:68vh;touch-action:none;cursor:crosshair;box-shadow:0 1px 4px rgba(0,0,0,.2);background:#fff}
   .ann-bar button[hidden]{display:none}
+  .ann-bar select{border:1px solid #dfe8e2;background:#fff;border-radius:8px;padding:6px 8px;font:inherit;font-weight:600;color:#17251d}
   .ann-hint{font-size:12px;color:#5b6d62;padding:8px 12px;border-top:1px solid #e3ebe7}`;
   document.head.appendChild(s);
 }
@@ -92,6 +95,7 @@ function editor(img, { focusOnly = false, focus = null } = {}){
         <button type="button" data-tool="num" aria-pressed="false">① Nomor</button>
         <button type="button" data-tool="blur" aria-pressed="false">▦ Sensor</button>
         <button type="button" data-tool="focus" aria-pressed="false">◎ Fokus</button>
+        <select data-size aria-label="Ukuran coretan">${SIZES.map(([l, k]) => `<option value="${k}">${l}</option>`).join('')}</select>
         <button type="button" data-act="undo">↶ Urungkan</button>`;
     bg.innerHTML = `<div class="ann" role="dialog" aria-modal="true" aria-label="${focusOnly ? 'Atur fokus' : 'Tandai screenshot'}">
       <div class="ann-bar"><b>${focusOnly ? 'Atur fokus' : 'Tandai screenshot'}</b>${tools}
@@ -106,6 +110,10 @@ function editor(img, { focusOnly = false, focus = null } = {}){
     document.body.appendChild(bg);
     const cv = bg.querySelector('canvas'), ctx = cv.getContext('2d'), ops = [], unBtn = bg.querySelector('[data-act="unfocus"]');
     let tool = focusOnly ? 'focus' : 'rect', drag = null;
+    const sizeSel = bg.querySelector('[data-size]');
+    let size = 1;
+    try{ const v = +localStorage.getItem(SIZE_KEY); if(SIZES.some(([, k]) => k === v)) size = v; }catch(_){}
+    if(sizeSel){ sizeSel.value = String(size); sizeSel.onchange = () => { size = +sizeSel.value; try{ localStorage.setItem(SIZE_KEY, String(size)); }catch(_){} }; }
     // fokus disimpan terpisah dari coretan: satu kotak (piksel kanvas), tidak ikut digambar ke hasil
     let fz = focus ? { x1: focus.x * W, y1: focus.y * H, x2: (focus.x + focus.w) * W, y2: (focus.y + focus.h) * H } : null;
     const syncUn = () => { unBtn.hidden = !fz; };
@@ -115,19 +123,20 @@ function editor(img, { focusOnly = false, focus = null } = {}){
       ctx.drawImage(base, 0, 0);
       let n = 0;
       for(const o of extra && extra.t !== 'focus' ? [...ops, extra] : ops){
-        ctx.strokeStyle = RED; ctx.fillStyle = RED; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        const L = lw * (o.k || 1), C = cell * (o.k || 1);
+        ctx.strokeStyle = RED; ctx.fillStyle = RED; ctx.lineWidth = L; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
         const x = Math.min(o.x1, o.x2), y = Math.min(o.y1, o.y2), w = Math.abs(o.x2 - o.x1), h = Math.abs(o.y2 - o.y1);
-        if(o.t === 'rect'){ ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(x, y, w, h, lw * 2); else ctx.rect(x, y, w, h); ctx.stroke(); }
+        if(o.t === 'rect'){ ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(x, y, w, h, L * 2); else ctx.rect(x, y, w, h); ctx.stroke(); }
         else if(o.t === 'hl'){
           ctx.strokeStyle = GREEN; ctx.fillStyle = GREEN_FILL;
-          ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(x, y, w, h, Math.min(lw * 4, w / 2, h / 2)); else ctx.rect(x, y, w, h); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(x, y, w, h, Math.min(L * 4, w / 2, h / 2)); else ctx.rect(x, y, w, h); ctx.fill(); ctx.stroke();
         }
-        else if(o.t === 'arrow') arrow(ctx, o.x1, o.y1, o.x2, o.y2, lw);
-        else if(o.t === 'blur') pixelate(ctx, cv, x, y, w, h, cell);
+        else if(o.t === 'arrow') arrow(ctx, o.x1, o.y1, o.x2, o.y2, L);
+        else if(o.t === 'blur') pixelate(ctx, cv, x, y, w, h, C);
         else if(o.t === 'num'){
-          n++; const r = lw * 5.5;
+          n++; const r = L * 5.5;
           ctx.beginPath(); ctx.arc(o.x1, o.y1, r, 0, Math.PI * 2); ctx.fill();
-          ctx.lineWidth = Math.max(2, lw / 2); ctx.strokeStyle = '#fff'; ctx.stroke();
+          ctx.lineWidth = Math.max(2, L / 2); ctx.strokeStyle = '#fff'; ctx.stroke();
           ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.round(r * 1.15)}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillText(String(n), o.x1, o.y1 + r * .05);
         }
@@ -147,8 +156,8 @@ function editor(img, { focusOnly = false, focus = null } = {}){
     const pos = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
     cv.addEventListener('pointerdown', (e) => {
       const [x, y] = pos(e);
-      if(tool === 'num'){ ops.push({ t: 'num', x1: x, y1: y }); draw(); return; }
-      drag = { t: tool, x1: x, y1: y, x2: x, y2: y }; cv.setPointerCapture(e.pointerId);
+      if(tool === 'num'){ ops.push({ t: 'num', x1: x, y1: y, k: size }); draw(); return; }
+      drag = { t: tool, x1: x, y1: y, x2: x, y2: y, k: size }; cv.setPointerCapture(e.pointerId);
     });
     cv.addEventListener('pointermove', (e) => { if(!drag) return; [drag.x2, drag.y2] = pos(e); draw(drag); });
     const end = () => {
