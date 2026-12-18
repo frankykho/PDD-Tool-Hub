@@ -101,7 +101,7 @@ function editor(img, { focusOnly = false, focus = null } = {}){
           : '<button type="button" data-act="skip">Pakai tanpa anotasi</button><button type="button" class="pri" data-act="done">Selesai</button>'}
       </div>
       <div class="ann-wrap"><canvas width="${W}" height="${H}"></canvas></div>
-      <div class="ann-hint">${focusOnly ? '' : 'Tarik untuk membuat kotak, sorot, panah, atau sensor; klik untuk nomor langkah. Sensor dipakai untuk menutup nama, nomor rekening, saldo, atau data pribadi lain. '}Fokus: tarik kotak di bagian penting. Bagian ini yang tampil diperbesar di tutorial; gambar utuh tetap bisa dilihat.</div>
+      <div class="ann-hint">${focusOnly ? '' : '<span>Tarik untuk membuat kotak, sorot, panah, atau sensor; klik untuk nomor langkah. Sensor dipakai untuk menutup nama, nomor rekening, saldo, atau data pribadi lain.</span> '}<span>Fokus: tarik kotak di bagian penting. Bagian ini yang tampil diperbesar di tutorial; gambar utuh tetap bisa dilihat.</span></div>
     </div>`;
     document.body.appendChild(bg);
     const cv = bg.querySelector('canvas'), ctx = cv.getContext('2d'), ops = [], unBtn = bg.querySelector('[data-act="unfocus"]');

@@ -49,6 +49,8 @@ Form usulan dan halaman admin hanya bisa dibuka dari dashboard Tool Hub. Siapa y
 
 Commit gambar memicu deploy otomatis worker `tutorial`. Selama deploy berjalan (±2–3 menit), halaman tutorial menampilkan "Gambar sedang disiapkan" dan mencoba memuat ulang otomatis. Alamat gambar: `<alamat tutorial>/images/<tahun-bulan>/<nama>.webp`.
 
+**Fokus screenshot.** Di editor screenshot, alat **Fokus** memilih bagian yang tampil diperbesar di langkah tutorial (tombol "Lihat utuh" membuka gambar penuh). Fokus tidak mengubah gambar: disimpan sebagai `focus: {x, y, w, h}` (pecahan 0–1) di data langkah, jadi Admin bisa mengubahnya lewat **Atur fokus** tanpa commit gambar atau deploy. Mengganti/menghapus gambar ikut menghapus fokusnya. Alat **Sorot** (kotak hijau) berbeda: digambar langsung ke screenshot seperti Kotak merah.
+
 ## Soal token GitHub
 
 - Token **tidak pernah** ditulis di file mana pun di repo dan tidak pernah sampai ke browser. Token hanya ada di secret `GITHUB_TOKEN` Tool Hub.
