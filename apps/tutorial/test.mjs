@@ -168,5 +168,20 @@ assert.ok(fs.readFileSync(new URL("./site/annotate.js", import.meta.url), "utf8"
   // fokus di pojok kanan bawah
   const q = fitFocus(400, 640, 1080, 2400, { x: .7, y: .9, w: .3, h: .1 });
   near(q.x, 400 - q.w); near(q.y, 640 - q.h);
+  // zoomLayout: screenshot utuh di bingkai HP + kotak zoom bagian fokus
+  const { zoomLayout } = new Function(src.slice(a, b) + "; return { zoomLayout };")();
+  const inside = (k) => assert.ok(k.x >= 12 - 1e-6 && k.x + k.w <= 400 - 12 + 1e-6 && k.y >= 0 && k.y + k.h <= 640, "kotak di dalam bingkai " + JSON.stringify(k));
+  const L = zoomLayout(400, 640, 1080, 2337, { x: .02, y: .25, w: .96, h: .1 });
+  assert.ok(L.sc.w <= 400 * .56 && L.sc.h <= 640, "HP tidak selebar bingkai");
+  near(L.sc.x + L.sc.w / 2, 200); near(L.sc.h / L.sc.w, 2337 / 1080);
+  near(L.r.x, L.sc.x + .02 * L.sc.w); near(L.r.y, L.sc.y + .25 * L.sc.h);
+  assert.ok(L.box && L.box.z >= 1.25 && L.below, "zoom di bawah fokus");
+  assert.ok(L.box.y >= L.r.y + L.r.h, "kotak zoom tidak menutupi fokus"); inside(L.box);
+  near(L.box.w / L.box.h, L.r.w / L.r.h);
+  const B = zoomLayout(400, 640, 1080, 2337, { x: .1, y: .85, w: .8, h: .1 });
+  assert.ok(B.box && !B.below && B.box.y + B.box.h <= B.r.y, "fokus di bawah: zoom di atasnya"); inside(B.box);
+  assert.equal(zoomLayout(400, 640, 1080, 2337, { x: .01, y: .09, w: .98, h: .75 }).box, null, "fokus besar: tanpa kotak zoom");
+  const W = zoomLayout(400, 640, 1920, 1080, { x: .4, y: .4, w: .2, h: .2 });
+  near(W.sc.w, 400 - 24); assert.ok(W.box && W.box.z >= 1.25, "gambar mendatar memakai lebar penuh"); inside(W.box);
 }
 console.log("semua cek lolos");
