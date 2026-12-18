@@ -137,4 +137,13 @@ assert.ok(fs.readFileSync(new URL("./site/annotate.js", import.meta.url), "utf8"
   assert.deepEqual(seen, ['/'], 'yang diambil index.html');
   env.ASSETS.fetch = asset;
 }
+// editor screenshot: kotak fokus (pecahan 0-1, minimal 15% lebar gambar, di dalam gambar)
+{
+  const { clampFocus } = await import("./site/annotate.js");
+  assert.deepEqual(clampFocus({ x1: 100, y1: 200, x2: 600, y2: 700 }, 1000, 2000), { x: 0.1, y: 0.1, w: 0.5, h: 0.25 });
+  assert.deepEqual(clampFocus({ x1: 600, y1: 700, x2: 100, y2: 200 }, 1000, 2000), { x: 0.1, y: 0.1, w: 0.5, h: 0.25 }, "tarik terbalik");
+  assert.deepEqual(clampFocus({ x1: 500, y1: 1000, x2: 520, y2: 1010 }, 1000, 2000), { x: 0.435, y: 0.465, w: 0.15, h: 0.075 }, "terlalu kecil -> 150px di sekitar tengah");
+  assert.deepEqual(clampFocus({ x1: 0, y1: 0, x2: 30, y2: 30 }, 1000, 2000), { x: 0, y: 0, w: 0.15, h: 0.075 }, "di pojok, dijepit ke dalam gambar");
+  assert.deepEqual(clampFocus({ x1: -50, y1: -50, x2: 1200, y2: 2500 }, 1000, 2000), { x: 0, y: 0, w: 1, h: 1 }, "keluar tepi");
+}
 console.log("semua cek lolos");

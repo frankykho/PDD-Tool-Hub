@@ -619,9 +619,10 @@ imgModal.addEventListener('click', () => {
 // Gambar yang diupload admin: dikecilkan (maks 1080px, WebP) lalu disimpan ke repo GitHub
 async function uploadImageToGithub(file){
   if(!hasToken()) throw new Error('Izin menyimpan gambar belum ada. Muat ulang halaman ini dari Tool Hub.');
-  const blob = await compressImage(await annotate(file));
+  const { file: marked, focus } = await annotate(file);
+  const blob = await compressImage(marked);
   const [url] = await commitImages([{ base64: await blobToBase64(blob), ext: extForMime(blob.type) }], 'Gambar tutorial (edit admin)');
-  return { url, previewUrl: URL.createObjectURL(blob) };
+  return { url, previewUrl: URL.createObjectURL(blob), focus };
 }
 
 let latestCategoryDocs = [];
