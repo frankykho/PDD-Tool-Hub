@@ -29,6 +29,12 @@
     padding:12px 14px; font-size:12.5px; line-height:1.6; color:var(--warn);
   }
   .privacy-box strong{ color:#6b4500; }
+  .guide{ margin:10px 0 12px; background:var(--brand-emerald-soft); border:1px solid #cdebd9; border-radius:12px; font-size:12.5px; line-height:1.6; color:var(--ink); }
+  .guide summary{ cursor:pointer; padding:10px 14px; font-weight:700; color:var(--brand-green); }
+  .guide-b{ padding:0 14px 12px; }
+  .guide-b p{ margin:6px 0; }
+  .guide-b ul{ margin:4px 0 8px; padding-left:18px; }
+  .guide-b li{ margin:3px 0; }
 
   label{ display:block; font-size:13px; font-weight:700; color:var(--ink); margin:18px 0 6px 0; }
   .opt{ font-weight:400; color:var(--sub); }
@@ -160,6 +166,29 @@
 
     <label style="margin-bottom:0;">Langkah-langkah</label>
     <p class="hint">Tulis satu langkah per kotak. Judul langkah dan screenshot boleh dikosongkan. Pakai **kata** untuk menebalkan tulisan.</p>
+    <details class="guide">
+      <summary>Cara menandai screenshot</summary>
+      <div class="guide-b">
+        <p>Setelah memilih screenshot, editor terbuka otomatis. Pilih alat di atas gambar, lalu tarik di gambar.</p>
+        <ul>
+          <li><b>Kotak</b> (merah) — tandai tombol atau menu yang harus ditekan.</li>
+          <li><b>Sorot</b> (hijau) — tandai informasi yang perlu diperhatikan, misalnya hasil atau keterangan penting.</li>
+          <li><b>Panah</b> — tunjukkan tombol kecil atau arah geser.</li>
+          <li><b>Nomor</b> — klik di gambar untuk memberi urutan bila satu layar berisi beberapa langkah.</li>
+          <li><b>Sensor</b> — tutup data pribadi: nama, nomor rekening, SID, saldo, nomor HP, email.</li>
+          <li><b>Fokus</b> — tarik kotak di area penting layar. Di tutorial, nasabah langsung melihat area ini diperbesar; screenshot utuh tetap bisa dibuka lewat tombol "Lihat utuh".</li>
+          <li><b>Urungkan</b> — batalkan coretan terakhir.</li>
+        </ul>
+        <p><b>Tips Fokus</b></p>
+        <ul>
+          <li>Ambil area yang cukup lebar, misalnya tombol beserta sekitarnya (kira-kira sepertiga layar), supaya nasabah tetap tahu letaknya.</li>
+          <li>Fokus tidak mengubah gambar dan hanya satu per screenshot. Tarik lagi untuk mengganti, atau klik "Hapus fokus".</li>
+          <li>Kotak, Sorot, Panah, Nomor, dan Sensor ikut terlihat di screenshot utuh.</li>
+          <li>Fokus tidak wajib. Tanpa fokus, screenshot tampil utuh.</li>
+        </ul>
+        <p>Klik <b>Selesai</b> untuk menyimpan. <b>Pakai tanpa anotasi</b> berarti tanpa coretan; fokus yang sudah dipilih tetap dipakai.</p>
+      </div>
+    </details>
     <div id="steps-list"></div>
     <button type="button" class="btn-add-step" id="btn-add-step">+ Tambah Langkah</button>
 
