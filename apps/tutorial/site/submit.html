@@ -343,7 +343,7 @@ function addStepField(){
       previewImg.src = card._previewUrl;
       previewBox.classList.add('show');
       pickLabel.style.display = 'none';
-      statusEl.textContent = `Siap dikirim (${Math.max(1, Math.round(blob.size / 1024))} KB).`;
+      statusEl.textContent = `Siap dikirim (${Math.max(1, Math.round(blob.size / 1024))} KB)${focus ? ' · fokus dipasang' : ''}.`;
     }catch(err){
       console.error(err);
       clearImage();
@@ -465,6 +465,7 @@ form.addEventListener('submit', async (e) => {
       }
       const step = s.title ? { image: '', title: s.title, desc: s.body } : { image: '', text: s.body };
       if(imageRef) step.imageRef = imageRef;
+      if(imageRef && s.card._focus) step.focus = s.card._focus;
       steps.push(step);
     }
 
