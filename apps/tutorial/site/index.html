@@ -254,6 +254,12 @@ main{ display:block; min-height:calc(100vh - var(--hdr) - 200px); outline:0; }
 .track{ display:flex; height:100%; transition:transform .35s var(--ease); will-change:transform; }
 .slide{ flex:0 0 100%; height:100%; display:flex; align-items:center; justify-content:center; padding:20px; position:relative; min-height:0; }
 .slide img{ display:block; max-width:100%; max-height:100%; width:auto; height:auto; min-height:0; object-fit:contain; border-radius:14px; box-shadow:0 1px 3px rgba(16,32,24,.08),0 8px 24px rgba(16,32,24,.10); cursor:zoom-in; background:var(--surf); }
+/* langkah berfokus: bingkai penuh, gambar diperbesar & digeser ke kotak fokus (layoutFocus) */
+.fwin{ position:relative; width:100%; height:100%; overflow:hidden; border-radius:14px; background:var(--surf); box-shadow:0 1px 3px rgba(16,32,24,.08),0 8px 24px rgba(16,32,24,.10); }
+.slide .fwin img{ position:absolute; max-width:none; max-height:none; border-radius:0; box-shadow:none; opacity:0; }
+.slide .fwin img.fit{ opacity:1; }
+.zoom-hint.txt{ width:auto; padding:0 14px 0 12px; gap:6px; grid-auto-flow:column; font-size:13px; font-weight:600; }
+.zoom-hint.txt span{ position:static; width:auto; height:auto; overflow:visible; clip:auto; }
 .slide .ph{ display:flex; flex-direction:column; align-items:center; gap:8px; color:var(--faint); font-size:13.5px; text-align:center; }
 .slide .ph .ic{ width:32px; height:32px; }
 /* tombol perbesar: ikon bulat saja (tulisan untuk pembaca layar) supaya tidak menutupi isi screenshot */
@@ -523,6 +529,21 @@ const fillIcons = (root = document) => root.querySelectorAll('[data-ic]').forEac
    Model (dari Firestore categories/<id>, field baru opsional & diisi di Admin):
    kategori {id, slug, title, desc, icon, tint, topics[]}
    topik {id, key "kat/topik" (statistik), slug, title, desc, keywords[], thumb, steps[{title, text, image, tip}]} */
+// FOCUS:start — fokus screenshot: bagian gambar yang tampil diperbesar di bingkai langkah (gambar utuh lewat "Lihat utuh")
+function focusOf(f){
+  if(!f || typeof f !== 'object') return null;
+  const { x, y, w, h } = f;
+  if(![x, y, w, h].every(Number.isFinite) || x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > 1.001 || y + h > 1.001) return null;
+  if(w >= .98 && h >= .98) return null;   // hampir seluruh gambar = tampil utuh biasa
+  return { x, y, w, h };
+}
+// ukuran & posisi gambar (px) supaya kotak fokus terlihat utuh sebesar mungkin di bingkai W×H, tanpa area kosong bila gambar cukup besar
+function fitFocus(W, H, iw, ih, f){
+  const s = Math.min(W / (f.w * iw), H / (f.h * ih)), w = iw * s, h = ih * s;
+  const ax = (len, view, c) => len >= view ? Math.min(0, Math.max(view - len, view / 2 - c)) : (view - len) / 2;
+  return { w, h, x: ax(w, W, (f.x + f.w / 2) * w), y: ax(h, H, (f.y + f.h / 2) * h) };
+}
+// FOCUS:end
 let CATS = [], TOPICS = [], dataLoaded = false, POP = [], FAQ = [];
 function build(list){
   CATS = (list || []).map((c) => {
@@ -533,7 +554,7 @@ function build(list){
         title: String(s.title || '').trim(),
         text: String((s.text !== undefined ? s.text : s.desc) || '').trim(),
         image: safeUrl(s.image), tip: String(s.tip || '').trim(),
-      }));
+      })).map((x, k) => ({ ...x, focus: x.image ? focusOf(t.slides[k].focus) : null }));
       const kw = Array.isArray(t.keywords) ? t.keywords : String(t.keywords || '').split(',');
       return { id: t.id, cat, key: `${c.id}/${t.id}`, title: t.title || 'Tanpa judul', desc: String(t.desc || '').trim(),
         keywords: kw.map((x) => String(x).trim()).filter(Boolean), steps, thumb: (steps.find((s) => s.image) || {}).image || '',
@@ -804,8 +825,8 @@ function viewTut(t){
         <aside class="side" aria-labelledby="side-h"><h2 id="side-h">Daftar langkah</h2>${stepsHtml}<div class="side-f">${n} langkah</div></aside>
         <section class="stage" id="stage">
           ${n ? `<div class="stage-flex" id="stage-run">
-            <div class="media" id="media"><div class="track" id="track">${t.steps.map((s, i) => `<div class="slide" role="group" aria-roledescription="langkah" aria-label="Langkah ${i + 1} dari ${n}">${s.image
-              ? `<img src="${esc(s.image)}" alt="${esc(`Langkah ${i + 1}: ${stepLabel(s, i)}`)}" ${i < 2 ? '' : 'loading="lazy"'} decoding="async" data-zoom translate="no">`
+            <div class="media" id="media"><div class="track" id="track">${t.steps.map((s, i) => `<div class="slide${s.focus ? ' fz' : ''}" role="group" aria-roledescription="langkah" aria-label="Langkah ${i + 1} dari ${n}">${s.image
+              ? `${s.focus ? '<div class="fwin">' : ''}<img src="${esc(s.image)}" alt="${esc(`Langkah ${i + 1}: ${stepLabel(s, i)}`)}" ${i < 2 ? '' : 'loading="lazy"'} decoding="async" data-zoom${s.focus ? ` data-fz="${i}"` : ''} translate="no">${s.focus ? '</div>' : ''}`
               : `<div class="ph">${ic('image')}Gambar untuk langkah ini belum tersedia</div>`}</div>`).join('')}</div>
               <button type="button" class="zoom-hint" id="zoom-btn" title="Perbesar">${ic('zoom', 'ic ic-sm')}<span>Perbesar</span></button></div>
             <div class="meta-row"><span id="m-step"></span><span id="m-pct"></span></div>
@@ -828,6 +849,22 @@ function mountTut(t){
   // gambar pertama mendatar (mis. screenshot web) -> susunan atas-bawah di desktop
   const im = main.querySelector('.slide img'), tut = main.querySelector('.tut');
   if(im && tut){ const f = () => tut.classList.toggle('wide', im.naturalWidth > im.naturalHeight); im.complete ? f() : im.addEventListener('load', f, { once: true }); }
+  if(fzRO){ fzRO.disconnect(); fzRO = null; }
+  if(main.querySelector('.fwin')){
+    main.querySelectorAll('.fwin img').forEach((x) => x.addEventListener('load', layoutFocus));
+    fzRO = new ResizeObserver(layoutFocus); fzRO.observe($('media'));
+  }
+}
+let fzRO = null;
+function layoutFocus(){
+  if(!T) return;
+  main.querySelectorAll('.fwin img').forEach((im) => {
+    const f = T.steps[+im.dataset.fz]?.focus, box = im.parentNode;
+    if(!f || !im.naturalWidth || !box.clientWidth) return;
+    const r = fitFocus(box.clientWidth, box.clientHeight, im.naturalWidth, im.naturalHeight, f);
+    Object.assign(im.style, { width: r.w + 'px', height: r.h + 'px', left: r.x + 'px', top: r.y + 'px' });
+    im.classList.add('fit');
+  });
 }
 function goStep(i, { animate = true, url = true } = {}){
   if(!T || !T.steps.length) return;
@@ -846,7 +883,9 @@ function goStep(i, { animate = true, url = true } = {}){
   main.querySelectorAll('.segs i').forEach((x, k) => x.classList.toggle('on', k <= i));
   $('body').innerHTML = (s.title ? `<h2 translate="no">${esc(s.title)}</h2>${s.text ? `<p translate="no">${fmt(s.text)}</p>` : ''}` : `<h2 translate="no">${fmt(s.text || `Langkah ${i + 1}`)}</h2>`)
     + (s.tip ? `<div class="tip">${ic('bulb')}<span translate="no">${fmt(s.tip)}</span></div>` : '');
-  $('zoom-btn').hidden = !s.image;
+  const zb = $('zoom-btn'); zb.hidden = !s.image;
+  // langkah berfokus: tombol bertulisan supaya nasabah tahu yang tampil baru sebagian
+  zb.classList.toggle('txt', !!s.focus); zb.querySelector('span').textContent = zb.title = s.focus ? 'Lihat utuh' : 'Perbesar';
   stepStates(i, false);
   $('btn-prev').disabled = i === 0;
   $('btn-next').innerHTML = i === n - 1 ? `Selesai${ic('check', 'ic ic-sm')}` : `Lanjut${ic('aright', 'ic ic-sm')}`;

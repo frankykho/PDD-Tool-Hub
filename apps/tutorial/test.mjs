@@ -97,7 +97,7 @@ assert.ok(fs.readFileSync(new URL("./site/annotate.js", import.meta.url), "utf8"
     + ';return { build, searchTopics, searchFaq, bySlug, stepLabel, all: () => ({ CATS, TOPICS }), setPop: (p) => { POP = p; }, setFaq: (f) => { FAQ = f; } };')({ href: 'https://t.test/' });
   P.build([
     { id: 'cat-1-a6in3', title: 'Saham', icon: '📊', items: [
-      { id: 'topic_9iz2siz', title: 'Log In iKISI', slides: [{ text: 'Masukkan **User ID** Anda', image: 'https://t.test/1.webp' }, { title: 'Klik Log In', desc: 'Tekan tombolnya', image: 'javascript:alert(1)', tip: 'Jangan bagikan password' }] },
+      { id: 'topic_9iz2siz', title: 'Log In iKISI', slides: [{ text: 'Masukkan **User ID** Anda', image: 'https://t.test/1.webp', focus: { x: .1, y: .2, w: .5, h: .25 } }, { title: 'Klik Log In', desc: 'Tekan tombolnya', image: 'javascript:alert(1)', tip: 'Jangan bagikan password', focus: { x: .1, y: .2, w: .5, h: .25 } }] },
       { id: 'topic_buy1', title: 'Cara Beli Saham', desc: 'Membeli saham lewat order', keywords: ['order', 'buy'], slides: [{ text: 'Pilih saham' }] },
       { id: 'topic_sell', title: 'Cara Jual Saham', keywords: 'sell, jual', slides: [] }, { id: 'topic_stop', title: 'Order Stop Loss', slides: [] }] },
     { id: 'cat_ixgqkq9', title: 'Dompet / RDN', items: [{ id: 'topic_tu1', title: 'Top Up RDN', slides: [{ text: 'Buka menu **Top Up**' }] }] },
@@ -106,7 +106,9 @@ assert.ok(fs.readFileSync(new URL("./site/annotate.js", import.meta.url), "utf8"
   assert.deepEqual([CATS[0].slug, CATS[1].slug, login.slug], ['saham-1a6in3', 'dompet-rdn-ixgqkq9', 'log-in-ikisi-9iz2siz']);
   assert.equal(P.bySlug(TOPICS, 'judul-lama-sekali-9iz2siz'), login, 'link tetap jalan walau judul diganti (id pendek di ujung slug)');
   assert.equal(P.bySlug(TOPICS, 'tidak-ada-zzz'), null);
-  assert.deepEqual(login.steps[0], { title: '', text: 'Masukkan **User ID** Anda', image: 'https://t.test/1.webp', tip: '' });
+  assert.deepEqual(login.steps[0], { title: '', text: 'Masukkan **User ID** Anda', image: 'https://t.test/1.webp', tip: '', focus: { x: .1, y: .2, w: .5, h: .25 } });
+  assert.equal(login.steps[1].focus, null, 'fokus tanpa gambar dibuang');
+  assert.equal(TOPICS[1].steps[0].focus, null, 'langkah lama tanpa fokus');
   assert.deepEqual([login.steps[1].title, login.steps[1].text, login.steps[1].image, login.steps[1].tip], ['Klik Log In', 'Tekan tombolnya', '', 'Jangan bagikan password'], 'format lama judul+desc, tip baru, URL gambar berbahaya dibuang');
   assert.equal(login.thumb, 'https://t.test/1.webp');
   assert.equal(login.key, 'cat-1-a6in3/topic_9iz2siz', 'kunci statistik sama dengan versi lama');
@@ -145,5 +147,24 @@ assert.ok(fs.readFileSync(new URL("./site/annotate.js", import.meta.url), "utf8"
   assert.deepEqual(clampFocus({ x1: 500, y1: 1000, x2: 520, y2: 1010 }, 1000, 2000), { x: 0.435, y: 0.465, w: 0.15, h: 0.075 }, "terlalu kecil -> 150px di sekitar tengah");
   assert.deepEqual(clampFocus({ x1: 0, y1: 0, x2: 30, y2: 30 }, 1000, 2000), { x: 0, y: 0, w: 0.15, h: 0.075 }, "di pojok, dijepit ke dalam gambar");
   assert.deepEqual(clampFocus({ x1: -50, y1: -50, x2: 1200, y2: 2500 }, 1000, 2000), { x: 0, y: 0, w: 1, h: 1 }, "keluar tepi");
+}
+// halaman tutorial: validasi fokus & posisi gambar dalam bingkai (fungsi inline di index.html)
+{
+  const src = fs.readFileSync(new URL("./site/index.html", import.meta.url), "utf8");
+  const a = src.indexOf("// FOCUS:start"), b = src.indexOf("// FOCUS:end");
+  assert.ok(a > 0 && b > a, "blok FOCUS ada di index.html");
+  const { focusOf, fitFocus } = new Function(src.slice(a, b) + "; return { focusOf, fitFocus };")();
+  assert.deepEqual(focusOf({ x: .1, y: .2, w: .5, h: .25 }), { x: .1, y: .2, w: .5, h: .25 });
+  for (const bad of [null, "x", { x: .1, y: .2, w: 0, h: .2 }, { x: .8, y: 0, w: .5, h: .2 }, { x: NaN, y: 0, w: .2, h: .2 }, { x: 0, y: 0, w: 1, h: 1 }]) assert.equal(focusOf(bad), null, JSON.stringify(bad));
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + " ≈ " + b);
+  // bingkai 400x640, gambar 1080x2400, fokus area tengah lebar penuh setinggi 20%
+  const c = fitFocus(400, 640, 1080, 2400, { x: 0, y: .4, w: 1, h: .2 });
+  near(c.w, 400); near(c.h, 2400 * 400 / 1080); near(c.x, 0); near(c.y, 320 - 0.5 * 2400 * 400 / 1080);
+  // fokus di pojok kiri atas: dijepit, tidak ada area kosong
+  const r = fitFocus(400, 640, 1080, 2400, { x: 0, y: 0, w: .3, h: .1 });
+  near(r.x, 0); near(r.y, 0); assert.ok(r.w > 400, "diperbesar");
+  // fokus di pojok kanan bawah
+  const q = fitFocus(400, 640, 1080, 2400, { x: .7, y: .9, w: .3, h: .1 });
+  near(q.x, 400 - q.w); near(q.y, 640 - q.h);
 }
 console.log("semua cek lolos");
