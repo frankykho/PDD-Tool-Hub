@@ -282,6 +282,7 @@ function addStepField(){
   card.className = 'step-card';
   card._blob = null;
   card._previewUrl = null;
+  card._focus = null;
   card.innerHTML = `
     <div class="step-head">
       <span class="step-no">Langkah</span>
@@ -316,7 +317,7 @@ function addStepField(){
 
   function clearImage(){
     if(card._previewUrl) URL.revokeObjectURL(card._previewUrl);
-    card._blob = null; card._previewUrl = null;
+    card._blob = null; card._previewUrl = null; card._focus = null;
     previewBox.classList.remove('show');
     previewImg.removeAttribute('src');
     fileInput.value = '';
@@ -332,15 +333,17 @@ function addStepField(){
     statusEl.textContent = 'Menyiapkan gambar...';
     card._processing = true;
     try{
-      // tandai (kotak, panah, nomor) & sensor data pribadi dulu, lalu dikecilkan
-      const blob = await compressImage(await annotate(file));
+      // tandai (kotak, sorot, panah, nomor), sensor data pribadi, dan fokus dulu, lalu dikecilkan
+      const { file: marked, focus } = await annotate(file);
+      const blob = await compressImage(marked);
       clearImage();
       card._blob = blob;
+      card._focus = focus;
       card._previewUrl = URL.createObjectURL(blob);
       previewImg.src = card._previewUrl;
       previewBox.classList.add('show');
       pickLabel.style.display = 'none';
-      statusEl.textContent = `Siap dikirim (${Math.max(1, Math.round(blob.size / 1024))} KB).`;
+      statusEl.textContent = `Siap dikirim (${Math.max(1, Math.round(blob.size / 1024))} KB)${focus ? ' · fokus dipasang' : ''}.`;
     }catch(err){
       console.error(err);
       clearImage();
@@ -462,6 +465,7 @@ form.addEventListener('submit', async (e) => {
       }
       const step = s.title ? { image: '', title: s.title, desc: s.body } : { image: '', text: s.body };
       if(imageRef) step.imageRef = imageRef;
+      if(imageRef && s.card._focus) step.focus = s.card._focus;
       steps.push(step);
     }
 
