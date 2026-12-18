@@ -851,7 +851,11 @@ function mountTut(t){
   if(im && tut){ const f = () => tut.classList.toggle('wide', im.naturalWidth > im.naturalHeight); im.complete ? f() : im.addEventListener('load', f, { once: true }); }
   if(fzRO){ fzRO.disconnect(); fzRO = null; }
   if(main.querySelector('.fwin')){
-    main.querySelectorAll('.fwin img').forEach((x) => x.addEventListener('load', layoutFocus));
+    main.querySelectorAll('.fwin img').forEach((x) => {
+      x.addEventListener('load', layoutFocus);
+      // gambar gagal dimuat (mis. selama deploy): lepas bingkai fokus supaya tampil seperti langkah biasa, bukan bingkai kosong
+      x.addEventListener('error', () => { const w = x.parentNode; if(w && w.classList.contains('fwin')) w.replaceWith(x); }, { once: true });
+    });
     fzRO = new ResizeObserver(layoutFocus); fzRO.observe($('media'));
   }
 }
