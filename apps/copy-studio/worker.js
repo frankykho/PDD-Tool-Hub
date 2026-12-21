@@ -7,6 +7,7 @@
 // - GET  /api/quota        pemakaian AI hari ini {used, limit}
 // - POST /api/ai          tulis dengan AI: kind = ab | app | wn (What's New fitur aplikasi) | reels | cw_article (artikel berita IGS) | cw_brief (brief KISI Challenge) | cw_pr (press release) | cw_review | cw_translate (cek wording file) (batas per hari: COPY_AI_DAILY)
 // - POST /api/ojk         {caption, platform, images? | video?: {duration, transcript, frames}} -> cek POJK 22/2023 & PADK 37/2025 (1 jatah AI)
+// - POST /api/tts         {text, voice, style} -> jawaban Gemini TTS (audio base64; browser mengubahnya jadi MP3) (batas: COPY_TTS_DAILY)
 // - POST /api/transcribe   {audio: WAV 16 kHz mono base64} -> potongan subtitle lewat Workers AI Whisper (batas: COPY_STT_DAILY potongan)
 // - GET  /__hub/style      panduan gaya untuk tool lain (service binding, header x-hub-key = SSO_SECRET)
 // - POST /__hub/disclaimers teks disclaimer resmi dari Brand Kit (disimpan sebagai salinan; tombol "+ Izin & disclaimer")
@@ -588,6 +589,32 @@ export function segments(r) {
 }
 
 /* =========================================================
+   VOICE OVER (Gemini TTS, paket gratis Google AI Studio lewat secret GEMINI_API_KEY)
+   ========================================================= */
+export const TTS_VOICES = [["Kore", "Wanita, tegas"], ["Aoede", "Wanita, ringan"], ["Leda", "Wanita, muda"], ["Puck", "Pria, ceria"], ["Charon", "Pria, informatif"], ["Fenrir", "Pria, bersemangat"]];
+// [model, bentuk permintaan]: 0 = voiceConfig.voice + speech_metadata (model 3.8), 1 = prebuiltVoiceConfig (model lama, gaya ditulis di depan teks)
+const TTS_MODELS = [["gemini-3.8-flash-tts", 0], ["gemini-3.8-flash-lite-tts", 0], ["gemini-3.1-flash-tts-preview", 1], ["gemini-2.5-flash-preview-tts", 1]];
+const ttsBody = (text, voice, style, legacy) => legacy
+  ? { contents: [{ role: "user", parts: [{ text: (style ? `Bacakan dengan gaya ${style}:\n` : "") + text }] }], generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } } }
+  : { contents: [{ role: "user", parts: [{ text, ...(style ? { speech_metadata: { style } } : {}) }] }], generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { voice } } } };
+/** -> { body } jawaban Gemini apa adanya (audio base64 di candidates[0].content.parts[].inlineData; WAV 24 kHz atau PCM L16
+    dari model lama) supaya Worker tidak memakai waktu CPU untuk audio berukuran MB; dibaca di browser. 429 di semua model = kuota gratis habis. */
+async function tts(env, text, voice, style) {
+  let last = "", limited = 0;
+  for (const [model, shape] of TTS_MODELS) {
+    for (const legacy of [shape, 1 - shape]) {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: "POST",
+        headers: { "x-goog-api-key": env.GEMINI_API_KEY, "content-type": "application/json" }, body: JSON.stringify(ttsBody(text, voice, style, legacy)) });
+      if (r.ok) return { body: r.body, model };
+      last = ((await r.json().catch(() => ({}))).error || {}).message || "HTTP " + r.status;
+      if (r.status === 429) limited++;
+      if (r.status !== 400) break; // 400 = bentuk permintaan ditolak: coba bentuk satunya; selain itu model berikutnya
+    }
+  }
+  return { error: limited === TTS_MODELS.length ? "Kuota suara Gemini gratis hari ini sudah habis. Coba lagi besok." : "Gagal membuat suara: " + last, status: limited === TTS_MODELS.length ? 429 : 502 };
+}
+
+/* =========================================================
    HALAMAN
    ========================================================= */
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -615,7 +642,7 @@ export default {
       const role = me.adm ? "admin" : me.a, canEdit = role === "admin" || role === "editor", who = me.n || me.u || me.e;
       if (isPage) {
         const p = profile(env);
-        return html(page(env, { canEdit, style: await getStyle(env), allow: allowCodes(env), abTypes: AB_TYPES, tones: Object.fromEntries(Object.entries(TONES).map(([k, t]) => [k, t.label])),
+        return html(page(env, { canEdit, style: await getStyle(env), allow: allowCodes(env), abTypes: AB_TYPES, voices: TTS_VOICES, tones: Object.fromEntries(Object.entries(TONES).map(([k, t]) => [k, t.label])),
           brand: { hashtags: p.brand.hashtags, license: p.brand.license, disclaimer: p.brand.disclaimer, app: p.app.name, versions: (await getDisclaimers(env)) || undefined } }), { "content-security-policy": HUBSSO.frame(env) });
       }
       if (request.method === "GET" && path === "/api/style") return json(await getStyle(env));
@@ -671,6 +698,16 @@ export default {
           }
           const result = parseOjk(out.text, { slides, duration: input.video ? input.video.duration : 0 });
           return json({ result, model: out.model, ...(note ? { note } : {}) });
+        }
+        if (path === "/api/tts") {
+          const b = await request.json().catch(() => ({}));
+          const text = typeof b.text === "string" ? b.text.trim() : "", style = str(b.style, 200);
+          if (!text) return json({ error: "Isi dulu teks voice over." }, 400);
+          if (text.length > 3000) return json({ error: "Teks voice over terlalu panjang (maks. 3.000 karakter)." }, 400);
+          if (!env.GEMINI_API_KEY) return json({ error: "Secret GEMINI_API_KEY belum dipasang di Copy Studio." }, 500);
+          if (!(await spend(env, "tts", Number(env.COPY_TTS_DAILY) || 40))) return json({ error: "Batas voice over hari ini sudah tercapai. Coba lagi besok." }, 429);
+          const voice = TTS_VOICES.some((v) => v[0] === b.voice) ? b.voice : "Kore", out = await tts(env, text, voice, style);
+          return out.error ? json({ error: out.error }, out.status) : new Response(out.body, { headers: { "content-type": "application/json", "cache-control": "no-store", "x-tts-model": out.model } });
         }
         if (path === "/api/transcribe") {
           const b = await request.json().catch(() => ({}));

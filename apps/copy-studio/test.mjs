@@ -310,6 +310,64 @@ assert.deepEqual((await r.json()).segments, [{ start: 0.2, end: 1.5, text: "Halo
 assert.equal((await call("/api/transcribe", { cookie: user, json: { audio: "UklGRg==" } })).status, 429, "batas COPY_STT_DAILY = 1");
 assert.ok(aiCalls.includes("@cf/openai/whisper-large-v3-turbo"));
 
+// voice over (Gemini TTS): fetch ditiru
+{
+  const realFetch = globalThis.fetch, seen = [], wav = Buffer.from("RIFF0000WAVEdata");
+  let plan = [];
+  globalThis.fetch = async (u, o) => {
+    seen.push({ u: String(u), body: JSON.parse(o.body), key: o.headers["x-goog-api-key"] });
+    const s = plan.shift() || 200;
+    if (s !== 200) return Response.json({ error: { message: "galat " + s } }, { status: s });
+    return Response.json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: wav.toString("base64") } }] } }] });
+  };
+  const tenv = { ...env, GEMINI_API_KEY: "g-key", COPY_TTS_DAILY: "2" }, model = (x) => x.u.match(/models\/([^:]+):generateContent/)[1];
+  assert.equal((await call("/api/tts", { cookie: user, json: { text: "Halo" } })).status, 500, "tanpa GEMINI_API_KEY");
+  assert.equal((await call("/api/tts", { cookie: user, json: { text: " " }, e: tenv })).status, 400);
+  assert.equal((await call("/api/tts", { cookie: user, json: { text: "x".repeat(3001) }, e: tenv })).status, 400, "maks. 3.000 karakter");
+  assert.equal(seen.length, 0);
+  plan = [400, 429]; // model 3.8 menolak bentuk baru -> coba bentuk lama; 429 -> model berikutnya
+  r = await call("/api/tts", { cookie: user, json: { text: "Halo semua", voice: "Puck", style: "santai" }, e: tenv });
+  assert.equal(r.status, 200); assert.equal(r.headers.get("x-tts-model"), "gemini-3.8-flash-lite-tts");
+  assert.equal((await r.json()).candidates[0].content.parts[0].inlineData.data, wav.toString("base64"), "jawaban Gemini diteruskan apa adanya");
+  assert.deepEqual(seen.map(model), ["gemini-3.8-flash-tts", "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]);
+  assert.equal(seen[0].key, "g-key");
+  assert.equal(seen[0].body.generationConfig.speechConfig.voiceConfig.voice, "Puck");
+  assert.deepEqual(seen[0].body.contents[0].parts[0], { text: "Halo semua", speech_metadata: { style: "santai" } });
+  assert.deepEqual(seen[0].body.generationConfig.responseModalities, ["AUDIO"]);
+  assert.equal(seen[1].body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, "Puck", "bentuk lama");
+  assert.match(seen[1].body.contents[0].parts[0].text, /santai[\s\S]*Halo semua/);
+  seen.length = 0;
+  assert.equal((await call("/api/tts", { cookie: user, json: { text: "Halo", voice: "<x>" }, e: tenv })).status, 200);
+  assert.equal(seen[0].body.generationConfig.speechConfig.voiceConfig.voice, "Kore", "suara tak dikenal -> Kore");
+  assert.equal((await call("/api/tts", { cookie: user, json: { text: "Halo" }, e: tenv })).status, 429, "batas COPY_TTS_DAILY = 2");
+  plan = Array(9).fill(429);
+  r = await call("/api/tts", { cookie: user, json: { text: "Halo" }, e: { ...tenv, COPY_TTS_DAILY: "9" } });
+  assert.equal(r.status, 429); assert.match((await r.json()).error, /besok/);
+  globalThis.fetch = realFetch;
+}
+// voice over di browser: WAV/PCM -> MP3 (assets/vo.js)
+{
+  const VO = await import("./assets/vo.js");
+  assert.equal(VO.voText([{ voiceover: " Halo " }, { voiceover: "" }, {}, { voiceover: "Yuk mulai" }]), "Halo\n\nYuk mulai");
+  assert.throws(() => VO.audioOf({ candidates: [{ content: { parts: [{ text: "maaf" }] } }] }), /tidak mengirim audio/);
+  // WAV 16-bit stereo 22050 Hz dengan chunk tambahan sebelum "data"
+  const samples = [[100, -1], [-200, -2], [32767, -3]], wavB = Buffer.alloc(12 + 8 + 16 + 8 + 2 + 8 + samples.length * 4);
+  let o = 0; const w4 = (s) => { wavB.write(s, o, "ascii"); o += 4; }, u32 = (x) => { wavB.writeUInt32LE(x, o); o += 4; }, u16 = (x) => { wavB.writeUInt16LE(x, o); o += 2; };
+  w4("RIFF"); u32(wavB.length - 8); w4("WAVE"); w4("fmt "); u32(16); u16(1); u16(2); u32(22050); u32(22050 * 4); u16(4); u16(16);
+  w4("LIST"); u32(2); o += 2; w4("data"); u32(samples.length * 4); samples.forEach(([l, rr]) => { wavB.writeInt16LE(l, o); wavB.writeInt16LE(rr, o + 2); o += 4; });
+  const a = VO.audioOf({ candidates: [{ content: { parts: [{ text: "x" }, { inlineData: { mimeType: "audio/wav", data: wavB.toString("base64") } }] } }] });
+  let p = VO.pcmOf(a.bytes, a.mime);
+  assert.equal(p.rate, 22050); assert.deepEqual([...p.pcm], [100, -200, 32767], "kanal kiri, lewati chunk LIST");
+  const raw = Buffer.alloc(6); raw.writeInt16LE(5, 0); raw.writeInt16LE(-6, 2); raw.writeInt16LE(7, 4);
+  p = VO.pcmOf(new Uint8Array(raw), "audio/L16;codec=pcm;rate=24000");
+  assert.equal(p.rate, 24000); assert.deepEqual([...p.pcm], [5, -6, 7], "PCM mentah model lama");
+  const got = [];
+  class Mp3Encoder { constructor(ch, rate, kbps) { got.push(["new", ch, rate, kbps]); } encodeBuffer(x) { got.push(x.length); return new Int8Array([1, 2]); } flush() { return new Int8Array([9]); } }
+  const mp3 = VO.toMp3({ Mp3Encoder }, new Int16Array(2500), 24000);
+  assert.deepEqual(got, [["new", 1, 24000, 128], 1152, 1152, 196]); assert.equal(mp3.type, "audio/mpeg");
+  assert.deepEqual([...new Uint8Array(await mp3.arrayBuffer())], [1, 2, 1, 2, 1, 2, 9]);
+}
+
 /* ---------- Cek OJK (/api/ojk) ---------- */
 const IMG = { mime: "image/jpeg", b64: "QUJD" };
 assert.match(cleanOjkInput({}).error, /Isi caption/);
