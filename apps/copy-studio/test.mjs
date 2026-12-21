@@ -366,6 +366,28 @@ assert.ok(aiCalls.includes("@cf/openai/whisper-large-v3-turbo"));
   const mp3 = VO.toMp3({ Mp3Encoder }, new Int16Array(2500), 24000);
   assert.deepEqual(got, [["new", 1, 24000, 128], 1152, 1152, 196]); assert.equal(mp3.type, "audio/mpeg");
   assert.deepEqual([...new Uint8Array(await mp3.arrayBuffer())], [1, 2, 1, 2, 1, 2, 9]);
+
+  // adegan dari paragraf; teks layar ikut naskah Reels bila jumlahnya sama
+  const base = [{ voiceover: "Satu.", onscreen: "S1", visual: "V1" }, { voiceover: "" }, { voiceover: "Dua.", onscreen: "S2" }];
+  assert.deepEqual(VO.scenesOf("Satu.\n\nDua  ubah\n kata.", base), [{ voiceover: "Satu.", onscreen: "S1", visual: "V1" }, { voiceover: "Dua ubah kata.", onscreen: "S2", visual: "" }]);
+  assert.deepEqual(VO.scenesOf("A\n\nB\n\nC", base).map((s) => s.onscreen), ["", "", ""], "jumlah beda: teks layar tidak ditebak");
+  // jeda diam: 1 dtk suara, 0,4 dtk diam, 1 dtk suara (1000 Hz)
+  const tone = (n) => Array.from({ length: n }, (_, i) => (i % 2 ? 9000 : -9000));
+  const gaps = VO.silences(new Int16Array([...tone(1000), ...Array(400).fill(0), ...tone(1000)]), 1000);
+  assert.equal(gaps.length, 1); assert.ok(Math.abs(gaps[0].at - 1.2) < 0.03 && Math.abs(gaps[0].len - 0.4) < 0.03, JSON.stringify(gaps));
+  assert.deepEqual(VO.silences(new Int16Array([...Array(300).fill(0), ...tone(500), ...Array(300).fill(0)]), 1000), [], "diam di awal/akhir bukan jeda");
+  // batas adegan: perkiraan dari panjang teks (1,2 dtk), digeser ke jeda 1,5 dtk
+  const two = [{ voiceover: "abcdef" }, { voiceover: "ghijkl" }];
+  assert.deepEqual(VO.timeline(two, 2.4).map((s) => [s.start, s.end]), [[0, 1.2], [1.2, 2.4]]);
+  assert.deepEqual(VO.timeline(two, 2.4, [{ at: 1.5, len: 0.3 }]).map((s) => [s.start, s.end]), [[0, 1.5], [1.5, 2.4]]);
+  assert.deepEqual(VO.timeline(two, 2.4, [{ at: 2.3, len: 0.3 }]).map((s) => s.end), [1.2, 2.4], "jeda terlalu jauh/di ujung diabaikan");
+  // subtitle: ≤ 7 kata, menyambung tanpa celah, ujungnya = ujung adegan
+  const cues = VO.cuesOf([{ voiceover: "Satu dua tiga empat lima enam tujuh delapan sembilan sepuluh.", start: 2, end: 6 }]);
+  assert.deepEqual(cues.map((c) => c.text), ["Satu dua tiga empat lima enam tujuh", "delapan sembilan sepuluh."]);
+  assert.equal(cues[0].start, 2); assert.equal(cues[0].end, cues[1].start); assert.equal(cues[1].end, 6);
+  assert.deepEqual(VO.cuesOf([{ voiceover: "Investasi mulai sepuluh ribu, tanpa ribet sama sekali.", start: 0, end: 4 }]).map((c) => c.text), ["Investasi mulai sepuluh ribu,", "tanpa ribet sama sekali."], "putus di koma");
+  assert.equal(VO.srt([{ start: 0, end: 1.25, text: "Halo" }, { start: 61.5, end: 3725.001, text: "Lagi" }]), "1\n00:00:00,000 --> 00:00:01,250\nHalo\n\n2\n00:01:01,500 --> 01:02:05,001\nLagi\n");
+  assert.equal(VO.sceneSheet([{ voiceover: "Halo", onscreen: "Hai", visual: "", start: 0, end: 2.04 }]), "Adegan 1 (0.0–2.0 dtk)\n  Teks layar: Hai\n  VO: Halo\n");
 }
 
 /* ---------- Cek OJK (/api/ojk) ---------- */

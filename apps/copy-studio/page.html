@@ -301,14 +301,14 @@ html[data-theme] #toast{border-radius:var(--hg-r);box-shadow:var(--hg-shadow-lg)
   <!-- ============ VOICE OVER ============ -->
   <section data-tab="vo" class="grid2" hidden>
     <div class="card stack">
-      <div><h2>Voice Over</h2><p class="muted small" style="margin:0">Ubah teks menjadi suara bahasa Indonesia, lalu unduh sebagai MP3.</p></div>
+      <div><h2>Voice Over & Video</h2><p class="muted small" style="margin:0">Ubah teks menjadi suara bahasa Indonesia (MP3), lalu jadikan video 9:16 atau paket bahan CapCut.</p></div>
       <label class="small muted" style="font-weight:600">Teks yang dibacakan<textarea id="voText" rows="8" placeholder="Tempel naskah voice over di sini, atau kirim dari tab Naskah Reels/TikTok." translate="no"></textarea></label>
       <p class="muted small" style="margin:0" id="voCount"></p>
       <div class="row"><label>Suara<select id="voVoice"></select></label><label class="grow">Gaya bicara (opsional)<input type="text" id="voStyle" placeholder="mis. santai, hangat, bersemangat"></label></div>
       <div class="row"><button class="btn pri" id="voGo" type="button">Buat voice over</button></div>
       <p class="muted small" style="margin:0">Suara dibuat Gemini (paket gratis Google; teks ikut dipakai Google untuk melatih modelnya, jadi jangan isi info internal).</p>
     </div>
-    <div class="card stack" id="voOut"><div class="empty">Suara muncul di sini.</div></div>
+    <div class="card stack" id="voOut"><div class="empty">Suara dan video muncul di sini.</div></div>
   </section>
 
   <!-- ============ NASKAH YOUTUBE ============ -->
@@ -446,7 +446,7 @@ html[data-theme] #toast{border-radius:var(--hg-r);box-shadow:var(--hg-shadow-lg)
   "use strict";
   var CS = window.CS || {}, P = window.PROFILE || {}, C = window.Compliance, $ = function (id) { return document.getElementById(id); };
   var style = CS.style || { guide: "", glossary: [] };
-  var TABS = [["cek", "Cek Caption"], ["cw", "Copywriter"], ["ab", "Variasi A/B"], ["app", "Teks Aplikasi"], ["wn", "What's New"], ["kit", "Paket Produk"], ["reels", "Naskah Reels/TikTok"], ["yt", "Naskah YouTube"], ["vo", "Voice Over"],["sub", "Subtitle"], ["size", "Ubah Ukuran"], ["style", "Panduan Gaya"]];
+  var TABS = [["cek", "Cek Caption"], ["cw", "Copywriter"], ["ab", "Variasi A/B"], ["app", "Teks Aplikasi"], ["wn", "What's New"], ["kit", "Paket Produk"], ["reels", "Naskah Reels/TikTok"], ["yt", "Naskah YouTube"], ["vo", "Voice Over & Video"],["sub", "Subtitle"], ["size", "Ubah Ukuran"], ["style", "Panduan Gaya"]];
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var tt;
   function toast(msg) { var t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 2600); }
@@ -492,9 +492,9 @@ html[data-theme] #toast{border-radius:var(--hg-r);box-shadow:var(--hg-shadow-lg)
     reels: ["Menulis naskah video vertikal (Reels, TikTok, Shorts): hook 3 detik pertama, adegan demi adegan (visual, voice over, teks layar), CTA, caption, dan hashtag.",
       ["Pilih <b>Platform</b> dan <b>Durasi</b>.", "Isi <b>Topik</b>, dan bila ada, <b>Penonton</b> yang dituju.", "Tempel <b>Bahan</b> (berita, artikel edukasi, fakta produk) supaya isi naskah akurat. AI hanya memakai fakta dari bahan itu.", "Klik <b>Tulis naskah</b>. Selain hook utama, ada 3 <b>hook alternatif</b> dengan pola berbeda untuk diuji. Cek perkiraan durasi bicara di bawah tabel adegan.", "<b>Salin naskah</b> / <b>Unduh .txt</b> untuk tim produksi, dan <b>Cek caption</b> sebelum unggah.", "Klik <b>Buat voice over (MP3)</b> untuk mengirim voice over semua adegan ke tab <b>Voice Over</b>."],
       ["Hook yang baik menyebut masalah atau angka yang membuat orang berhenti scroll.", "Teks layar maks. ±8 kata per adegan supaya terbaca.", "Setelah video jadi, buat subtitlenya di menu Subtitle."]],
-    vo: ["Mengubah teks (naskah Reels, YouTube, iklan, pengumuman) menjadi suara bahasa Indonesia, lalu mengunduhnya sebagai MP3 untuk dimasukkan ke editor video.",
-      ["Tempel teks di <b>Teks yang dibacakan</b>, atau dari tab <b>Naskah Reels/TikTok</b> klik <b>Buat voice over (MP3)</b>.", "Pilih <b>Suara</b> (3 wanita, 3 pria) dan isi <b>Gaya bicara</b> bila perlu, mis. santai dan hangat.", "Klik <b>Buat voice over</b> dan tunggu beberapa detik.", "Dengarkan hasilnya. Kalau belum pas, ubah teks, suara, atau gaya bicara lalu buat lagi.", "Klik <b>Unduh MP3</b>."],
-      ["Tulis angka dan singkatan seperti cara mengucapkannya, mis. \"sepuluh ribu rupiah\" dan \"O-J-K\", supaya terbaca benar.", "Tanda baca mengatur jeda: titik untuk berhenti, koma untuk jeda pendek.", "Dibuat Gemini paket gratis: ada batas harian, dan teksnya ikut dipakai Google untuk melatih model. Jangan masukkan info internal.", "Maks. 3.000 karakter (±3–4 menit bicara) per voice over."]],
+    vo: ["Mengubah teks (naskah Reels, YouTube, iklan, pengumuman) menjadi suara bahasa Indonesia (MP3), lalu menjadikannya video 9:16 berteks dan bersubtitle, atau paket bahan untuk diedit di CapCut.",
+      ["Tempel teks di <b>Teks yang dibacakan</b>, atau dari tab <b>Naskah Reels/TikTok</b> klik <b>Buat voice over (MP3)</b>.", "Pilih <b>Suara</b> (3 wanita, 3 pria) dan isi <b>Gaya bicara</b> bila perlu, mis. santai dan hangat.", "Klik <b>Buat voice over</b> dan tunggu beberapa detik.", "Dengarkan hasilnya. Kalau belum pas, ubah teks, suara, atau gaya bicara lalu buat lagi.", "Klik <b>Unduh MP3</b>, atau <b>Unduh paket CapCut</b> (MP3, subtitle .srt, dan daftar adegan) untuk diedit di CapCut.", "Untuk video: periksa <b>Teks layar</b> tiap adegan, beri <b>Latar</b> gambar/klip bila perlu, cek <b>Teks penutup</b>, lalu klik <b>Buat video</b>. Video direkam sepanjang durasinya, jadi biarkan tab tetap terbuka.", "Klik <b>Unduh video</b>. Paket CapCut yang diunduh setelahnya ikut berisi videonya."],
+      ["Tulis angka dan singkatan seperti cara mengucapkannya, mis. \"sepuluh ribu rupiah\" dan \"O-J-K\", supaya terbaca benar.", "Tanda baca mengatur jeda: titik untuk berhenti, koma untuk jeda pendek.", "Dibuat Gemini paket gratis: ada batas harian, dan teksnya ikut dipakai Google untuk melatih model. Jangan masukkan info internal.", "Maks. 3.000 karakter (±3–4 menit bicara) per voice over.", "Video MP4 butuh Chrome atau Edge versi terbaru; browser lain menghasilkan WebM. Latar yang diunggah tidak dikirim ke server.", "Teks penutup terisi otomatis dari disclaimer Brand Kit; pastikan sesuai aturan sebelum unggah."]],
     yt: ["Menulis naskah video YouTube yang lebih panjang (3–15 menit): pilihan judul & teks thumbnail, hook 15–30 detik, naskah ucapan lengkap per bab beserta visualnya, CTA di tengah, penutup, deskripsi dengan penanda bab (timestamp) otomatis, hashtag, tag, dan komentar sematan.",
       ["Pilih <b>Durasi</b>, <b>Format</b> (edukasi, tips, ulasan produk, studi kasus, tanya-jawab), dan <b>Nada</b>.", "Isi <b>Topik</b> dan <b>Penonton</b>.", "Tempel <b>Bahan</b> bila ada (artikel, riset, fakta produk). AI hanya memakai fakta dari bahan itu.", "Klik <b>Tulis naskah</b> dan tunggu ±30–90 detik.", "Pilih satu judul & teks thumbnail, baca naskah per bab, lalu <b>Salin naskah</b> / <b>Unduh .txt</b> untuk talent & editor. <b>Salin deskripsi</b> sudah berisi daftar bab untuk ditempel di YouTube Studio."],
       ["Penanda bab dihitung dari panjang naskah (±140 kata per menit); setelah video jadi, sesuaikan dengan waktu sebenarnya di hasil edit.", "Video ulasan produk & angka kinerja: cocokkan dengan fund fact sheet dan sertakan disclaimer sebelum unggah.", "Buat subtitle dari videonya di tab <b>Subtitle</b>, dan potongan pendeknya di tab <b>Naskah Reels/TikTok</b>."]],
@@ -1010,7 +1010,7 @@ html[data-theme] #toast{border-radius:var(--hg-r);box-shadow:var(--hg-shadow-lg)
     }).catch(function (e) { toast(e.message); }).then(function () { busy(btn, false); });
   };
   /* ---------- VOICE OVER: Gemini TTS lewat /api/tts, diubah jadi MP3 di browser (assets/vo.js) ---------- */
-  var voMod = null, voTarget = "", voName = "", voUrl = "";
+  var voMod = null, voTarget = "", voName = "", voUrl = "", voBase = null, vidMod = null, VD = null;
   function voLoad() { return (voMod = voMod || import("/vo.js").catch(function (e) { voMod = null; throw e; })); }
   $("voVoice").innerHTML = (CS.voices || []).map(function (v) { return '<option value="' + esc(v[0]) + '">' + esc(v[0]) + " · " + esc(v[1]) + "</option>"; }).join("");
   try { var v0 = localStorage.getItem("cs_voice"); if (v0 && (CS.voices || []).some(function (v) { return v[0] === v0; })) $("voVoice").value = v0; } catch (e) {}
@@ -1019,7 +1019,7 @@ html[data-theme] #toast{border-radius:var(--hg-r);box-shadow:var(--hg-shadow-lg)
   $("voText").addEventListener("input", function () { voTarget = ""; voCount(); });
   /** Kirim voice over adegan naskah Reels ke tab Voice Over. */
   function toVo(scenes, target, title) {
-    voLoad().then(function (V) { $("voText").value = V.voText(scenes); voTarget = target || ""; voName = title || ""; voCount(); show("vo"); window.scrollTo(0, 0); }).catch(function () { toast("Gagal memuat tab Voice Over. Coba lagi."); });
+    voLoad().then(function (V) { $("voText").value = V.voText(scenes); voBase = scenes; voTarget = target || ""; voName = title || ""; voCount(); show("vo"); window.scrollTo(0, 0); }).catch(function () { toast("Gagal memuat tab Voice Over. Coba lagi."); });
   }
   $("voGo").onclick = function () {
     var btn = this, text = $("voText").value.trim();
@@ -1028,15 +1028,74 @@ html[data-theme] #toast{border-radius:var(--hg-r);box-shadow:var(--hg-shadow-lg)
     Promise.all([voLoad(), api("/api/tts", { text: text, voice: $("voVoice").value, style: $("voStyle").value.trim() })]).then(function (x) {
       var V = x[0], a = V.audioOf(x[1]), p = V.pcmOf(a.bytes, a.mime);
       return V.lame().then(function (L) {
-        var mp3 = V.toMp3(L, p.pcm, p.rate), sec = Math.round(p.pcm.length / p.rate), name = "voice-over-" + slug(voName || text.slice(0, 40)) + ".mp3";
+        var mp3 = V.toMp3(L, p.pcm, p.rate), dur = p.pcm.length / p.rate, sec = Math.round(dur), name = slug(voName || text.slice(0, 40));
+        var gaps = V.silences(p.pcm, p.rate), tl = V.timeline(V.scenesOf(text, voBase), dur, gaps);
+        if (VD) VD.bgs.forEach(function (bg) { if (bg) URL.revokeObjectURL(bg.url); });
+        VD = { V: V, tl: tl, cues: V.cuesOf(tl, gaps), bgs: [], color: "#1F634F", end: endText(), pcm: p.pcm, rate: p.rate, dur: dur, mp3: mp3, video: null, name: name };
         if (voUrl) URL.revokeObjectURL(voUrl); voUrl = URL.createObjectURL(mp3);
+        vidMod = vidMod || import("/video.js").catch(function (e) { vidMod = null; throw e; });
         $("voOut").innerHTML = '<h3 style="margin:0">Hasil</h3><audio controls src="' + voUrl + '" style="width:100%"></audio>' +
           '<p class="muted small" style="margin:0">' + (voTarget ? "Durasi suara " + sec + " detik (target " + esc(voTarget) + " detik)" : "Durasi suara " + sec + " detik") + "</p>" +
-          '<div class="row"><button class="btn pri" id="voDl" type="button">Unduh MP3</button></div>';
-        $("voDl").onclick = function () { download(mp3, name); };
+          '<div class="row"><button class="btn pri" id="voDl" type="button">Unduh MP3</button><button class="btn" id="vdZip" type="button">Unduh paket CapCut</button></div>' +
+          '<p class="muted small" style="margin:0">Paket CapCut: voice-over.mp3, subtitle.srt, dan adegan.txt (ditambah video bila sudah dibuat).</p>' +
+          '<h3 style="margin:8px 0 0">Video 9:16</h3><p class="muted small" style="margin:0">Latar tiap adegan bisa diganti gambar atau klip video (opsional); tanpa latar dipakai warna. Subtitle mengikuti suara.</p>' +
+          '<div class="stack" id="vdScenes">' + tl.map(function (sc, i) {
+            return '<div class="fold"><b>Adegan ' + (i + 1) + " · " + sc.start.toFixed(1) + "–" + sc.end.toFixed(1) + ' dtk</b><span translate="no">' + esc(sc.voiceover) + "</span>" +
+              '<div class="row" style="margin-top:6px"><label class="grow">Teks layar<input type="text" data-on="' + i + '" value="' + esc(sc.onscreen) + '" translate="no"></label>' +
+              '<label>Latar (gambar/video)<input type="file" accept="image/*,video/*" data-bg="' + i + '"></label><button class="btn sm" type="button" data-pv="' + i + '">Pratinjau</button></div></div>';
+          }).join("") + "</div>" +
+          '<div class="row"><label>Warna latar<input type="color" id="vdColor" value="#1F634F"></label><label class="grow">Teks penutup di adegan terakhir<input type="text" id="vdEnd" value="' + esc(VD.end) + '" translate="no"></label></div>' +
+          '<canvas id="vdCv" width="1080" height="1920" style="width:216px;height:384px;border-radius:12px;background:#000;align-self:center"></canvas>' +
+          '<div class="row"><button class="btn pri" id="vdGo" type="button">Buat video</button><span class="muted small" id="vdProg"></span></div><div id="vdOut"></div>';
+        $("voDl").onclick = function () { download(mp3, "voice-over-" + name + ".mp3"); };
+        vdPreview(0);
       });
     }).catch(function (e) { toast(e.message); }).then(function () { busy(btn, false); });
   };
+  // teks penutup bawaan: versi disclaimer Brand Kit terpendek (maks. 240 karakter), atau baris izin profil
+  function endText() {
+    var v = (DV || []).map(function (x) { return x.text; }).filter(function (t) { return t && t.length <= 240; }).sort(function (a, b) { return a.length - b.length; })[0];
+    return v || B.license || "";
+  }
+  function vdPreview(i) {
+    if (!VD) return;
+    vidMod.then(function (M) { var sc = VD.tl[i]; M.drawFrame($("vdCv").getContext("2d"), Math.min(sc.end - 0.05, sc.start + 0.6), VD); }).catch(function () { toast("Gagal memuat pembuat video. Coba lagi."); });
+  }
+  $("voOut").addEventListener("input", function (e) {
+    var t = e.target; if (!VD) return;
+    if (t.dataset.on != null) { VD.tl[+t.dataset.on].onscreen = t.value; vdPreview(+t.dataset.on); }
+    if (t.id === "vdColor") { VD.color = t.value; vdPreview(0); }
+    if (t.id === "vdEnd") { VD.end = t.value; vdPreview(VD.tl.length - 1); }
+  });
+  $("voOut").addEventListener("change", function (e) {
+    var t = e.target, i = +t.dataset.bg; if (!VD || t.dataset.bg == null || !t.files[0]) return;
+    vidMod.then(function (M) { return M.loadBg(t.files[0]); }).then(function (bg) { if (VD.bgs[i]) URL.revokeObjectURL(VD.bgs[i].url); VD.bgs[i] = bg; vdPreview(i); }).catch(function (err) { t.value = ""; toast(err.message); });
+  });
+  $("voOut").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b || !VD) return;
+    if (b.dataset.pv != null) vdPreview(+b.dataset.pv);
+    if (b.id === "vdGo") {
+      busy(b, true, "Merekam…");
+      vidMod.then(function (M) {
+        return M.record($("vdCv"), VD, function (f) { $("vdProg").textContent = "Merekam " + Math.round(f * 100) + "%. Jangan pindah tab atau menutup halaman ini."; });
+      }).then(function (blob) {
+        VD.video = blob; var ext = /mp4/.test(blob.type) ? "mp4" : "webm", url = URL.createObjectURL(blob);
+        $("vdProg").textContent = "";
+        $("vdOut").innerHTML = '<video controls playsinline src="' + url + '" style="width:216px;border-radius:12px;display:block;margin:0 auto"></video><div class="row" style="margin-top:8px"><button class="btn pri" id="vdDl" type="button">Unduh video (' + ext.toUpperCase() + ")</button></div>" +
+          (ext === "webm" ? '<p class="muted small" style="margin:0">Browser ini hanya bisa membuat WebM. Untuk MP4, pakai Chrome atau Edge versi terbaru.</p>' : "");
+        $("vdDl").onclick = function () { download(blob, "video-" + VD.name + "." + ext); };
+      }).catch(function (err) { $("vdProg").textContent = ""; toast(err.message); }).then(function () { busy(b, false); });
+    }
+    if (b.id === "vdZip") {
+      busy(b, true, "Menyiapkan…");
+      import("/cw.js").then(function (m) { return m.libs.jszip(); }).then(function (JSZip) {
+        var z = new JSZip(), V = VD.V;
+        z.file("voice-over.mp3", VD.mp3); z.file("subtitle.srt", V.srt(VD.cues)); z.file("adegan.txt", V.sceneSheet(VD.tl));
+        if (VD.video) z.file("video." + (/mp4/.test(VD.video.type) ? "mp4" : "webm"), VD.video);
+        return z.generateAsync({ type: "blob" });
+      }).then(function (zip) { download(zip, "paket-capcut-" + VD.name + ".zip"); }).catch(function () { toast("Gagal membuat paket. Coba lagi."); }).then(function () { busy(b, false); });
+    }
+  });
 
   /* ---------- NASKAH YOUTUBE ---------- */
   var yt = null;
