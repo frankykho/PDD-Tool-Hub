@@ -298,6 +298,19 @@ html[data-theme] #toast{border-radius:var(--hg-r);box-shadow:var(--hg-shadow-lg)
     <div class="card stack" id="rsOut"><div class="empty">Naskah muncul di sini.</div></div>
   </section>
 
+  <!-- ============ VOICE OVER ============ -->
+  <section data-tab="vo" class="grid2" hidden>
+    <div class="card stack">
+      <div><h2>Voice Over</h2><p class="muted small" style="margin:0">Ubah teks menjadi suara bahasa Indonesia, lalu unduh sebagai MP3.</p></div>
+      <label class="small muted" style="font-weight:600">Teks yang dibacakan<textarea id="voText" rows="8" placeholder="Tempel naskah voice over di sini, atau kirim dari tab Naskah Reels/TikTok." translate="no"></textarea></label>
+      <p class="muted small" style="margin:0" id="voCount"></p>
+      <div class="row"><label>Suara<select id="voVoice"></select></label><label class="grow">Gaya bicara (opsional)<input type="text" id="voStyle" placeholder="mis. santai, hangat, bersemangat"></label></div>
+      <div class="row"><button class="btn pri" id="voGo" type="button">Buat voice over</button></div>
+      <p class="muted small" style="margin:0">Suara dibuat Gemini (paket gratis Google; teks ikut dipakai Google untuk melatih modelnya, jadi jangan isi info internal).</p>
+    </div>
+    <div class="card stack" id="voOut"><div class="empty">Suara muncul di sini.</div></div>
+  </section>
+
   <!-- ============ NASKAH YOUTUBE ============ -->
   <section data-tab="yt" class="grid2" hidden>
     <div class="card stack">
@@ -433,7 +446,7 @@ html[data-theme] #toast{border-radius:var(--hg-r);box-shadow:var(--hg-shadow-lg)
   "use strict";
   var CS = window.CS || {}, P = window.PROFILE || {}, C = window.Compliance, $ = function (id) { return document.getElementById(id); };
   var style = CS.style || { guide: "", glossary: [] };
-  var TABS = [["cek", "Cek Caption"], ["cw", "Copywriter"], ["ab", "Variasi A/B"], ["app", "Teks Aplikasi"], ["wn", "What's New"], ["kit", "Paket Produk"], ["reels", "Naskah Reels/TikTok"], ["yt", "Naskah YouTube"],["sub", "Subtitle"], ["size", "Ubah Ukuran"], ["style", "Panduan Gaya"]];
+  var TABS = [["cek", "Cek Caption"], ["cw", "Copywriter"], ["ab", "Variasi A/B"], ["app", "Teks Aplikasi"], ["wn", "What's New"], ["kit", "Paket Produk"], ["reels", "Naskah Reels/TikTok"], ["yt", "Naskah YouTube"], ["vo", "Voice Over"],["sub", "Subtitle"], ["size", "Ubah Ukuran"], ["style", "Panduan Gaya"]];
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var tt;
   function toast(msg) { var t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 2600); }
@@ -477,8 +490,11 @@ html[data-theme] #toast{border-radius:var(--hg-r);box-shadow:var(--hg-shadow-lg)
       ["Pilih <b>Jenis</b> produk, cari namanya, lalu klik produk di daftar. Fakta produk tampil di bawahnya; cek angkanya.", "Pilih <b>Mode</b>: <b>Peluncuran / promosi</b>, atau <b>Co-marketing</b> bila kampanye bersama manajer investasi/mitra (nama mitra terisi otomatis dari MI produk).", "Isi <b>Target pembaca</b> dan <b>Tujuan</b> (opsional, tapi membuat hasil lebih tepat).", "Klik <b>Buat paket</b>.", "Tiap bagian punya <b>Salin</b> dan <b>Cek</b>. <b>Salin semua</b> / <b>Unduh .txt</b> untuk dibagikan ke tim, desainer, dan CS."],
       ["AI hanya memakai angka dari fakta produk; tetap cocokkan tanggal data dengan fund fact sheet sebelum terbit.", "Brief visual bisa langsung ditempel ke permintaan desain di Content Planner.", "Untuk co-marketing, konfirmasi materi ke MI sebelum tayang."]],
     reels: ["Menulis naskah video vertikal (Reels, TikTok, Shorts): hook 3 detik pertama, adegan demi adegan (visual, voice over, teks layar), CTA, caption, dan hashtag.",
-      ["Pilih <b>Platform</b> dan <b>Durasi</b>.", "Isi <b>Topik</b>, dan bila ada, <b>Penonton</b> yang dituju.", "Tempel <b>Bahan</b> (berita, artikel edukasi, fakta produk) supaya isi naskah akurat. AI hanya memakai fakta dari bahan itu.", "Klik <b>Tulis naskah</b>. Selain hook utama, ada 3 <b>hook alternatif</b> dengan pola berbeda untuk diuji. Cek perkiraan durasi bicara di bawah tabel adegan.", "<b>Salin naskah</b> / <b>Unduh .txt</b> untuk tim produksi, dan <b>Cek caption</b> sebelum unggah.", "Di bagian <b>Voice over (MP3)</b>, rapikan teks yang dibacakan bila perlu, pilih <b>Suara</b> dan <b>Gaya bicara</b>, lalu klik <b>Buat voice over</b>. Dengarkan hasilnya, lalu <b>Unduh MP3</b> untuk dimasukkan ke editor video."],
-      ["Hook yang baik menyebut masalah atau angka yang membuat orang berhenti scroll.", "Teks layar maks. ±8 kata per adegan supaya terbaca.", "Setelah video jadi, buat subtitlenya di menu Subtitle.", "Voice over dibuat Gemini paket gratis: ada batas harian, dan teksnya ikut dipakai Google untuk melatih model. Jangan masukkan info internal."]],
+      ["Pilih <b>Platform</b> dan <b>Durasi</b>.", "Isi <b>Topik</b>, dan bila ada, <b>Penonton</b> yang dituju.", "Tempel <b>Bahan</b> (berita, artikel edukasi, fakta produk) supaya isi naskah akurat. AI hanya memakai fakta dari bahan itu.", "Klik <b>Tulis naskah</b>. Selain hook utama, ada 3 <b>hook alternatif</b> dengan pola berbeda untuk diuji. Cek perkiraan durasi bicara di bawah tabel adegan.", "<b>Salin naskah</b> / <b>Unduh .txt</b> untuk tim produksi, dan <b>Cek caption</b> sebelum unggah.", "Klik <b>Buat voice over (MP3)</b> untuk mengirim voice over semua adegan ke tab <b>Voice Over</b>."],
+      ["Hook yang baik menyebut masalah atau angka yang membuat orang berhenti scroll.", "Teks layar maks. ±8 kata per adegan supaya terbaca.", "Setelah video jadi, buat subtitlenya di menu Subtitle."]],
+    vo: ["Mengubah teks (naskah Reels, YouTube, iklan, pengumuman) menjadi suara bahasa Indonesia, lalu mengunduhnya sebagai MP3 untuk dimasukkan ke editor video.",
+      ["Tempel teks di <b>Teks yang dibacakan</b>, atau dari tab <b>Naskah Reels/TikTok</b> klik <b>Buat voice over (MP3)</b>.", "Pilih <b>Suara</b> (3 wanita, 3 pria) dan isi <b>Gaya bicara</b> bila perlu, mis. santai dan hangat.", "Klik <b>Buat voice over</b> dan tunggu beberapa detik.", "Dengarkan hasilnya. Kalau belum pas, ubah teks, suara, atau gaya bicara lalu buat lagi.", "Klik <b>Unduh MP3</b>."],
+      ["Tulis angka dan singkatan seperti cara mengucapkannya, mis. \"sepuluh ribu rupiah\" dan \"O-J-K\", supaya terbaca benar.", "Tanda baca mengatur jeda: titik untuk berhenti, koma untuk jeda pendek.", "Dibuat Gemini paket gratis: ada batas harian, dan teksnya ikut dipakai Google untuk melatih model. Jangan masukkan info internal.", "Maks. 3.000 karakter (±3–4 menit bicara) per voice over."]],
     yt: ["Menulis naskah video YouTube yang lebih panjang (3–15 menit): pilihan judul & teks thumbnail, hook 15–30 detik, naskah ucapan lengkap per bab beserta visualnya, CTA di tengah, penutup, deskripsi dengan penanda bab (timestamp) otomatis, hashtag, tag, dan komentar sematan.",
       ["Pilih <b>Durasi</b>, <b>Format</b> (edukasi, tips, ulasan produk, studi kasus, tanya-jawab), dan <b>Nada</b>.", "Isi <b>Topik</b> dan <b>Penonton</b>.", "Tempel <b>Bahan</b> bila ada (artikel, riset, fakta produk). AI hanya memakai fakta dari bahan itu.", "Klik <b>Tulis naskah</b> dan tunggu ±30–90 detik.", "Pilih satu judul & teks thumbnail, baca naskah per bab, lalu <b>Salin naskah</b> / <b>Unduh .txt</b> untuk talent & editor. <b>Salin deskripsi</b> sudah berisi daftar bab untuk ditempel di YouTube Studio."],
       ["Penanda bab dihitung dari panjang naskah (±140 kata per menit); setelah video jadi, sesuaikan dengan waktu sebenarnya di hasil edit.", "Video ulasan produk & angka kinerja: cocokkan dengan fund fact sheet dan sertakan disclaimer sebelum unggah.", "Buat subtitle dari videonya di tab <b>Subtitle</b>, dan potongan pendeknya di tab <b>Naskah Reels/TikTok</b>."]],
@@ -983,33 +999,45 @@ html[data-theme] #toast{border-radius:var(--hg-r);box-shadow:var(--hg-shadow-lg)
         '<div class="scroll"><table><thead><tr><th>Waktu</th><th>Visual</th><th>Voice over</th><th>Teks layar</th></tr></thead><tbody translate="no">' +
         (rs.scenes || []).map(function (s) { return "<tr><td>" + esc(s.time) + "</td><td>" + esc(s.visual) + "</td><td>" + esc(s.voiceover) + "</td><td><b>" + esc(s.onscreen) + "</b></td></tr>"; }).join("") + "</tbody></table></div>" +
         '<p class="muted small" style="margin:0">' + words + " kata voice over ≈ " + Math.round(words / 2.5) + " detik bicara.</p>" +
-        '<div><h3>Voice over (MP3)</h3><label>Teks yang dibacakan<textarea id="voText" rows="5" translate="no"></textarea></label>' +
-        '<div class="row"><label>Suara<select id="voVoice">' + (CS.voices || []).map(function (v) { return '<option value="' + esc(v[0]) + '">' + esc(v[0]) + " · " + esc(v[1]) + "</option>"; }).join("") + "</select></label>" +
-        '<label style="flex:1">Gaya bicara (opsional)<input id="voStyle" placeholder="mis. santai, hangat, bersemangat"></label><button class="btn" id="voGo" type="button">Buat voice over</button></div>' +
-        '<p class="muted small" style="margin:0">Suara dibuat Gemini (paket gratis Google; teks ikut dipakai Google untuk melatih modelnya, jadi jangan isi info internal).</p><div id="voOut"></div></div>' +
+        '<div class="row"><button class="btn sm" id="rsVo" type="button">Buat voice over (MP3)</button></div>' +
         '<div class="fold"><b>CTA</b><span translate="no">' + esc(rs.cta) + "</span></div>" +
         '<div><h3>Caption</h3><div class="hl" translate="no">' + esc(cap) + '</div><div class="row" style="margin-top:6px">' + badge(cap, plat) + '<button class="btn sm" id="rsCheck" type="button">Cek caption</button></div></div>' +
         (rs.notes ? '<div class="fold"><b>Catatan produksi</b><span translate="no">' + esc(rs.notes) + "</span></div>" : "") + '<p class="muted small" style="margin:0">Model: ' + esc(j.model) + "</p>";
       $("rsCopy").onclick = function () { copy(scriptText(rs)); };
       $("rsDl").onclick = function () { download(new Blob([scriptText(rs)], { type: "text/plain" }), "naskah-" + slug(rs.title || topic) + ".txt"); };
       $("rsCheck").onclick = function () { toCheck(cap, plat); };
-      var vo = import("/vo.js"), dur = $("rsDur").value, name = "voice-over-" + slug(rs.title || topic) + ".mp3";
-      vo.then(function (V) { $("voText").value = V.voText(rs.scenes); }, function () {});
-      $("voGo").onclick = function () {
-        var b2 = this, text = $("voText").value.trim();
-        if (!text) return toast("Isi dulu teks voice over");
-        busy(b2, true, "Membuat suara…"); $("voOut").innerHTML = "";
-        Promise.all([vo, api("/api/tts", { text: text, voice: $("voVoice").value, style: $("voStyle").value.trim() })]).then(function (x) {
-          var V = x[0], a = V.audioOf(x[1]), p = V.pcmOf(a.bytes, a.mime);
-          return V.lame().then(function (L) {
-            var mp3 = V.toMp3(L, p.pcm, p.rate), url = URL.createObjectURL(mp3), sec = Math.round(p.pcm.length / p.rate);
-            $("voOut").innerHTML = '<audio controls src="' + url + '" style="width:100%;margin-top:8px"></audio><div class="row"><span class="muted small" style="flex:1">Durasi suara ' + sec + " detik (target " + esc(dur) + ' detik)</span><button class="btn sm" id="voDl" type="button">Unduh MP3</button></div>';
-            $("voDl").onclick = function () { download(mp3, name); };
-          });
-        }).catch(function (e) { toast(e.message); }).then(function () { busy(b2, false); });
-      };
+      $("rsVo").onclick = function () { toVo(rs.scenes, $("rsDur").value, rs.title || topic); };
     }).catch(function (e) { toast(e.message); }).then(function () { busy(btn, false); });
   };
+  /* ---------- VOICE OVER: Gemini TTS lewat /api/tts, diubah jadi MP3 di browser (assets/vo.js) ---------- */
+  var voMod = null, voTarget = "", voName = "", voUrl = "";
+  function voLoad() { return (voMod = voMod || import("/vo.js").catch(function (e) { voMod = null; throw e; })); }
+  $("voVoice").innerHTML = (CS.voices || []).map(function (v) { return '<option value="' + esc(v[0]) + '">' + esc(v[0]) + " · " + esc(v[1]) + "</option>"; }).join("");
+  try { var v0 = localStorage.getItem("cs_voice"); if (v0 && (CS.voices || []).some(function (v) { return v[0] === v0; })) $("voVoice").value = v0; } catch (e) {}
+  $("voVoice").onchange = function () { try { localStorage.setItem("cs_voice", this.value); } catch (e) {} };
+  function voCount() { var w = $("voText").value.split(/\s+/).filter(Boolean).length; $("voCount").textContent = w ? w + " kata ≈ " + Math.round(w / 2.5) + " detik bicara" : ""; }
+  $("voText").addEventListener("input", function () { voTarget = ""; voCount(); });
+  /** Kirim voice over adegan naskah Reels ke tab Voice Over. */
+  function toVo(scenes, target, title) {
+    voLoad().then(function (V) { $("voText").value = V.voText(scenes); voTarget = target || ""; voName = title || ""; voCount(); show("vo"); window.scrollTo(0, 0); }).catch(function () { toast("Gagal memuat tab Voice Over. Coba lagi."); });
+  }
+  $("voGo").onclick = function () {
+    var btn = this, text = $("voText").value.trim();
+    if (!text) return toast("Isi dulu teks voice over");
+    busy(btn, true, "Membuat suara…");
+    Promise.all([voLoad(), api("/api/tts", { text: text, voice: $("voVoice").value, style: $("voStyle").value.trim() })]).then(function (x) {
+      var V = x[0], a = V.audioOf(x[1]), p = V.pcmOf(a.bytes, a.mime);
+      return V.lame().then(function (L) {
+        var mp3 = V.toMp3(L, p.pcm, p.rate), sec = Math.round(p.pcm.length / p.rate), name = "voice-over-" + slug(voName || text.slice(0, 40)) + ".mp3";
+        if (voUrl) URL.revokeObjectURL(voUrl); voUrl = URL.createObjectURL(mp3);
+        $("voOut").innerHTML = '<h3 style="margin:0">Hasil</h3><audio controls src="' + voUrl + '" style="width:100%"></audio>' +
+          '<p class="muted small" style="margin:0">' + (voTarget ? "Durasi suara " + sec + " detik (target " + esc(voTarget) + " detik)" : "Durasi suara " + sec + " detik") + "</p>" +
+          '<div class="row"><button class="btn pri" id="voDl" type="button">Unduh MP3</button></div>';
+        $("voDl").onclick = function () { download(mp3, name); };
+      });
+    }).catch(function (e) { toast(e.message); }).then(function () { busy(btn, false); });
+  };
+
   /* ---------- NASKAH YOUTUBE ---------- */
   var yt = null;
   function ts(s) { s = Math.max(0, Math.round(s || 0)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (x < 10 ? "0" : "") + x; }
