@@ -22,6 +22,9 @@ export default {
   "Belum ada produk / fitur. Klik + Tambah produk / fitur.": "No products / features yet. Click + Add product / feature.",
   "produk / fitur": "products / features",
   "Lihat saja": "View only",
+  "Menerjemahkan isian ke bahasa Inggris…": "Translating entries into English…",
+  "Sebagian isian belum bisa diterjemahkan.": "Some entries could not be translated yet.",
+  "Jawaban AI tidak terbaca.": "The AI response could not be read.",
   // status proyek
   "Ide": "Idea", "Perencanaan": "Planning", "Dalam pengembangan": "In development", "Uji coba": "Testing", "Live": "Live", "Ditunda": "On hold", "Dihentikan": "Discontinued",
 };

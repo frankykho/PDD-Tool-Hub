@@ -2,9 +2,12 @@
 // Login lewat Tool Hub (app "product"). Secret: SSO_SECRET (sama dengan Tool Hub).
 // - "/"        -> halaman (hanya di dalam dashboard Tool Hub)
 // - "/api/*"   -> data; viewer hanya membaca & export PDF, editor/admin menambah, mengubah, menghapus
+// Isian ditulis dalam Bahasa Indonesia; saat Tool Hub berbahasa Inggris halaman meminta /api/items/translate:
+// terjemahan dibuat AI (shared/ai.js) sekali, disimpan di kolom en, dan dikosongkan lagi setiap isian diubah.
 // DB = insight-db (dipakai bersama karena akun gratis maks. 10 database D1); semua tabel berawalan pt_.
 import { title, profileScript } from "../../shared/profile.js";
 import { themeHead } from "../../shared/theme.js";
+import { ai, AiError } from "../../shared/ai.js";
 import EN from "./i18n.js";
 import PAGE from "./page.html";
 
@@ -67,7 +70,9 @@ export const STATUSES = ["Ide", "Perencanaan", "Dalam pengembangan", "Uji coba",
 // kolom isian -> panjang maksimum
 const FIELDS = { name: 200, description: 3000, status: 40, objective: 2000, remarks: 2000 };
 export async function ptMigrate(env) {
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS pt_items (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT, status TEXT, objective TEXT, remarks TEXT, created_by TEXT, created_at TEXT, updated_by TEXT, updated_at TEXT)").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS pt_items (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT, status TEXT, objective TEXT, remarks TEXT, created_by TEXT, created_at TEXT, updated_by TEXT, updated_at TEXT, en TEXT)").run();
+  // tabel lama (sebelum ada terjemahan): tambah kolom en; "duplicate column" = sudah ada
+  await env.DB.prepare("ALTER TABLE pt_items ADD COLUMN en TEXT").run().catch((e) => { if (!/duplicate column/i.test(e.message)) throw e; });
 }
 let ready = false, retryAt = 0;
 // Persiapan tabel ikut MENULIS ke D1. Kalau ditolak (mis. kuota tulis harian habis), data tetap bisa dibaca; dicoba lagi 10 menit kemudian.
@@ -95,13 +100,41 @@ function clean(b) {
   return f;
 }
 
+/* ---------- terjemahan English ---------- */
+const TR_KEYS = ["name", "description", "objective", "remarks"], TR_BATCH = 20;
+const TR_RULES = `You translate Indonesian text from an internal product / feature list of an Indonesian securities company into natural, concise business English.
+Input: a JSON object { "<id>": { "name": ..., "description": ..., "objective": ..., "remarks": ... } }.
+Output ONLY JSON: { "translations": { "<id>": { "name": ..., "description": ..., "objective": ..., "remarks": ... } } } with every id and every field.
+Keep unchanged: product, app, tool and company names that are proper names (e.g. Copy Studio, iKISI, SATS Radar); stock / fund / ETF codes; numbers, amounts, dates, URLs; line breaks.
+Use standard finance terms (reksa dana = mutual fund, obligasi = bond, saham = stock, NAB = NAV, nasabah = client). Text already in English stays as is. Empty stays empty. Do not add explanations.`;
+const parseEn = (v) => { try { const o = JSON.parse(v); return o && typeof o === "object" ? o : null; } catch { return null; } };
+/** Terjemahkan sampai TR_BATCH baris yang belum punya terjemahan. -> { done, more, note }. call = ai (tes: tiruan). */
+export async function translateItems(env, call = ai) {
+  const rows = (await env.DB.prepare(`SELECT id, ${TR_KEYS.join(", ")}, updated_at FROM pt_items WHERE en IS NULL ORDER BY created_at LIMIT ${TR_BATCH + 1}`).all()).results;
+  const more = rows.length > TR_BATCH, list = rows.slice(0, TR_BATCH);
+  if (!list.length) return { done: 0, more: false, note: "" };
+  const input = Object.fromEntries(list.map((r) => [r.id, Object.fromEntries(TR_KEYS.map((k) => [k, r[k] || ""]))]));
+  let o;
+  try {
+    const { text } = await call(env, TR_RULES, JSON.stringify(input), Math.ceil(JSON.stringify(input).length / 2) + 600, undefined, { temperature: 0.2, json: true });
+    o = (JSON.parse(String(text).replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")) || {}).translations || {};
+  } catch (e) { return { done: 0, more: false, note: e instanceof AiError ? e.message : "Jawaban AI tidak terbaca." }; }
+  const ok = list.filter((r) => o[r.id] && typeof o[r.id] === "object");
+  // updated_at ikut dicek: isian yang diubah saat AI bekerja tidak menerima terjemahan teks lamanya
+  if (ok.length) await env.DB.batch(ok.map((r) => env.DB.prepare("UPDATE pt_items SET en=? WHERE id=? AND updated_at=?")
+    .bind(JSON.stringify(Object.fromEntries(TR_KEYS.map((k) => [k, s(o[r.id][k], FIELDS[k]) || r[k] || ""]))), r.id, r.updated_at)));
+  return { done: ok.length, more: more && ok.length > 0, note: ok.length < list.length ? "Sebagian isian belum bisa diterjemahkan." : "" };
+}
+
 async function api(req, env, u, me, can) {
   const path = u.pathname, m = req.method;
   if (m === "GET") {
     if (path === "/api/me") return json({ name: me.name, role: me.role });
-    if (path === "/api/items") return json({ items: (await env.DB.prepare("SELECT * FROM pt_items ORDER BY created_at, id").all()).results });
+    if (path === "/api/items") return json({ items: (await env.DB.prepare("SELECT * FROM pt_items ORDER BY created_at, id").all()).results.map((r) => ({ ...r, en: parseEn(r.en) })) });
     return json({ error: "Tidak ditemukan" }, 404);
   }
+  // terjemahan = data turunan, jadi viewer (yang membuka dalam bahasa Inggris) juga boleh memicunya
+  if (m === "POST" && path === "/api/items/translate") return json(await translateItems(env));
   if (!can("editor")) return json({ error: "Hanya editor atau admin yang bisa mengubah data." }, 403);
   if (path !== "/api/items") return json({ error: "Tidak ditemukan" }, 404);
   const b = await req.json().catch(() => ({}));
@@ -118,7 +151,7 @@ async function api(req, env, u, me, can) {
     return json({ id });
   }
   if (m === "PATCH") {
-    const r = await env.DB.prepare("UPDATE pt_items SET name=?, description=?, status=?, objective=?, remarks=?, updated_by=?, updated_at=? WHERE id=?").bind(...vals, me.u, t, s(b.id, 64)).run();
+    const r = await env.DB.prepare("UPDATE pt_items SET name=?, description=?, status=?, objective=?, remarks=?, updated_by=?, updated_at=?, en=NULL WHERE id=?").bind(...vals, me.u, t, s(b.id, 64)).run();
     return r.meta && r.meta.changes === 0 ? json({ error: "Produk / fitur tidak ditemukan." }, 404) : json({ ok: true });
   }
   return json({ error: "Tidak ditemukan" }, 404);

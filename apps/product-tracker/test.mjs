@@ -13,7 +13,7 @@ registerHooks({
     return next(url, ctx);
   },
 });
-const { default: worker, ptMigrate } = await import("./worker.js");
+const { default: worker, ptMigrate, translateItems } = await import("./worker.js");
 const { ftMigrate } = await import("../feature-intel/worker.js");
 
 function d1() {
@@ -77,5 +77,32 @@ assert.equal((await call("DELETE", "/api/items", { id }, "editor")).status, 200)
 assert.equal((await call("DELETE", "/api/items", { id }, "editor")).status, 404);
 ({ items } = await (await call("GET", "/api/items", null, "viewer")).json());
 assert.deepEqual(items.map((x) => x.name), ["Tool kedua"]);
+
+// terjemahan English: AI tiruan menerjemahkan baris yang en-nya kosong; mengubah isian mengosongkan en lagi
+let calls = 0;
+const fakeAi = async (e, sys, user) => {
+  calls++;
+  const inp = JSON.parse(user);
+  return { text: JSON.stringify({ translations: Object.fromEntries(Object.entries(inp).map(([k, v]) => [k, { name: v.name, description: "EN " + v.description, objective: "EN " + v.objective, remarks: "" }])) }) };
+};
+const id2 = items[0].id;
+assert.equal(items[0].en, null, "baris baru belum punya terjemahan");
+assert.deepEqual(await translateItems(env, fakeAi), { done: 1, more: false, note: "" });
+({ items } = await (await call("GET", "/api/items", null, "viewer")).json());
+assert.equal(items[0].en.description, "EN Cek caption");
+assert.equal(items[0].en.remarks, "v2", "jawaban kosong -> teks asli");
+assert.deepEqual(await translateItems(env, fakeAi), { done: 0, more: false, note: "" });
+assert.equal(calls, 1, "yang sudah diterjemahkan tidak dikirim lagi ke AI");
+await call("PATCH", "/api/items", { ...item, id: id2, name: "Tool kedua", description: "Baru" }, "editor");
+({ items } = await (await call("GET", "/api/items", null, "viewer")).json());
+assert.equal(items[0].en, null, "isian diubah -> terjemahan lama dibuang");
+// AI gagal: tidak ada yang ditulis, pesan tampil
+assert.match((await translateItems(env, async () => ({ text: "bukan json" }))).note, /tidak terbaca/);
+// endpoint: viewer boleh memicu, origin lain ditolak
+assert.equal((await call("POST", "/api/items/translate", {}, "viewer", "https://evil.test")).status, 403);
+// data lama tanpa kolom en ikut dimigrasi
+const old = d1(); old.db.exec("CREATE TABLE pt_items (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT, status TEXT, objective TEXT, remarks TEXT, created_by TEXT, created_at TEXT, updated_by TEXT, updated_at TEXT)");
+await ptMigrate({ DB: old }); await ptMigrate({ DB: old });
+assert.ok(old.db.prepare("SELECT en FROM pt_items").all());
 
 console.log("product-tracker: semua tes lolos");
