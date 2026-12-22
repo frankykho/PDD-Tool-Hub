@@ -1,0 +1,10 @@
+// Product Tracker: daftar produk / fitur yang sedang dibangun + report PDF. Secret: SSO_SECRET (sama dengan Tool Hub).
+// DB = insight-db (dipakai bersama karena akun gratis maks. 10 database D1; tabel berawalan pt_).
+{
+  "name": "product-tracker",
+  "main": "worker.js",
+  "compatibility_date": "2026-09-22",
+  // aset statis (publik, tanpa login): logo report
+  "assets": { "directory": "./assets" },
+  "d1_databases": [{ "binding": "DB", "database_name": "insight-db", "database_id": "auto" }]
+}

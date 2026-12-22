@@ -45,6 +45,7 @@ export const APPS = [
   { id: "content", dir: "apps/content-insight" },
   // setelah content: membaca ci_content di insight-db; dipanggil tool-cron lewat service binding
   { id: "feature", dir: "apps/feature-intel" },
+  { id: "product", dir: "apps/product-tracker" },
   // setelah storydata: memakainya lewat service binding
   { id: "recap", dir: "apps/market-recap" },
   // membaca database Market Recap (recap-db) untuk ringkasan pasar

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Product Tracker</title>
+<style>
+:root{
+  --bg:#edf3ef;--card:#fff;--line:#dfe8e2;--t:#17251d;--t2:#5b6d62;--g:#1f7a4d;--g2:#e3f2e9;--bad:#b42318;
+  --r:12px;--font:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light
+}
+:root[data-theme="dark"]{
+  --bg:#0f1512;--card:#17201b;--line:#29352e;--t:#e8efe9;--t2:#a3b0a8;--g:#4fc285;--g2:#1d3327;--bad:#ef6b5e;color-scheme:dark
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--t);font:14px/1.5 var(--font)}
+button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.wrap{max-width:1280px;margin:0 auto;padding:18px 16px 60px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.bar,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bar h1{font-size:20px;margin:0 8px 0 0;font-weight:800;letter-spacing:-.2px}
+h2{font-size:16px;margin:0 0 12px;font-weight:800}
+.sp{flex:1}
+.muted{color:var(--t2)}
+.small{font-size:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px;cursor:pointer;font-weight:600;white-space:nowrap;color:var(--t);display:inline-flex;align-items:center;gap:6px;min-height:40px}
+.btn.pri{background:var(--g);border-color:var(--g);color:#fff}
+.btn.bad{color:var(--bad)}
+.btn:disabled{opacity:.55;cursor:default}
+label{display:grid;gap:4px;font-weight:600;font-size:13px}
+input,select,textarea{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;min-height:40px;width:100%}
+textarea{min-height:80px;resize:vertical}
+.pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;background:var(--g2);color:var(--g);white-space:nowrap}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top;white-space:pre-wrap}
+th{font-size:12px;color:var(--t2);font-weight:700;white-space:nowrap}
+tr.click{cursor:pointer}
+tr.click:hover td,tr.click:focus td{background:var(--g2)}
+.msg{padding:10px 12px;border-radius:10px;background:var(--g2)}
+.msg.err{background:#fde8e6;color:var(--bad)}
+:root[data-theme="dark"] .msg.err{background:#3a1d1a}
+dialog{border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:var(--t);max-width:720px;width:calc(100% - 32px);padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+dialog form{display:grid;gap:12px}
+#print{display:none}
+@media print{
+  body{background:#fff;color:#111}
+  .wrap,dialog{display:none!important}
+  #print{display:block;font:10pt/1.4 Arial,sans-serif;color:#111}
+  #print h1{font-size:16pt;margin:5mm 0 1mm}
+  #print table{font-size:9pt}
+  #print tr{page-break-inside:avoid}
+  #print th{color:#333;background:#eef5f0;white-space:normal}
+  #print td,#print th{border:1px solid #ccd8d0;padding:5px 6px}
+  #print .logo{height:13mm}
+  @page{size:A4 landscape;margin:12mm}
+}
+@media (max-width:600px){.bar h1{font-size:18px}.card{padding:12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <h1>Product Tracker</h1>
+    <span class="muted small" id="who" translate="no"></span>
+    <span class="sp"></span>
+    <button class="btn pri ed" id="add" type="button">+ Tambah produk / fitur</button>
+    <button class="btn" id="pdf" type="button">Export PDF</button>
+  </div>
+  <div id="flash" role="status" aria-live="polite"></div>
+  <div class="card">
+    <div class="row">
+      <label>Status<select id="fStatus"><option value="">Semua</option></select></label>
+      <label style="flex:1;min-width:200px">Cari<input id="fQ" type="search" placeholder="Nama, deskripsi, objective, remarks"></label>
+      <span class="muted small" id="count" style="align-self:end"></span>
+    </div>
+    <div class="scroll" style="margin-top:12px"><table id="tbl"></table></div>
+    <p class="muted small ed">Klik baris untuk mengubah atau menghapus. Export PDF mencetak daftar sesuai filter di atas.</p>
+  </div>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <form method="dialog" id="frm">
+    <h2 id="dlgTitle" style="margin:0"></h2>
+    <label>Product / Feature Name<input name="name" required maxlength="200"></label>
+    <label>Product Description<textarea name="description" maxlength="3000"></textarea></label>
+    <label>Project Status<select name="status" id="dStatus"></select></label>
+    <label>Business Objective<textarea name="objective" maxlength="2000"></textarea></label>
+    <label>Remarks<textarea name="remarks" maxlength="2000"></textarea></label>
+    <div class="row">
+      <button class="btn bad" id="del" type="button">Hapus</button><span class="sp"></span>
+      <button class="btn" value="cancel" formnovalidate>Batal</button>
+      <button class="btn pri" id="save" type="submit">Simpan</button>
+    </div>
+  </form>
+</dialog>
+<div id="print"></div>
+
+<script>
+const C = window.PT, me = C.me, ED = me.role !== "viewer";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const T = (s) => (window.hubT ? window.hubT(s) : s);
+const opt = (vals, cur) => vals.map((v) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(T(v))}</option>`).join("");
+async function api(method, body) {
+  const r = await fetch("/api/items", body !== undefined ? { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
+  const j = await r.json().catch(() => ({ error: "Respons tidak terbaca (HTTP " + r.status + ")" }));
+  if (!r.ok) throw new Error(j.error || "Gagal (HTTP " + r.status + ")");
+  return j;
+}
+function flash(text, err) {
+  $("flash").innerHTML = text ? `<div class="msg${err ? " err" : ""}">${esc(text)}</div>` : "";
+  if (text && !err) setTimeout(() => { if ($("flash").textContent === text) flash(""); }, 4000);
+}
+const busy = async (btn, fn) => { btn.disabled = true; try { await fn(); } catch (e) { flash(e.message, true); } finally { btn.disabled = false; } };
+
+$("who").textContent = me.name + " · " + T({ admin: "Admin", editor: "Editor", viewer: "Lihat saja" }[me.role]);
+document.querySelectorAll(".ed").forEach((x) => (x.hidden = !ED));
+$("fStatus").insertAdjacentHTML("beforeend", opt(C.STATUSES));
+$("dStatus").innerHTML = opt(C.STATUSES);
+
+const COLS = ["No.", "Product / Feature Name", "Product Description", "Project Status", "Business Objective", "Remarks"];
+let ITEMS = [], cur = null;
+const shown = () => {
+  const st = $("fStatus").value, q = $("fQ").value.trim().toLowerCase();
+  return ITEMS.filter((x) => (!st || x.status === st) && (!q || [x.name, x.description, x.objective, x.remarks].join(" ").toLowerCase().includes(q)));
+};
+const rows = (list, tag) => list.map((x, i) => `<tr${tag ? ` class="click" tabindex="0" data-id="${esc(x.id)}"` : ""}><td>${i + 1}</td><td><b>${esc(x.name)}</b></td><td>${esc(x.description)}</td><td>${tag ? `<span class="pill">${esc(T(x.status))}</span>` : esc(T(x.status))}</td><td>${esc(x.objective)}</td><td>${esc(x.remarks)}</td></tr>`).join("");
+const head = () => `<thead><tr>${COLS.map((c) => `<th>${esc(T(c))}</th>`).join("")}</tr></thead>`;
+function render() {
+  const list = shown();
+  $("count").textContent = list.length + " / " + ITEMS.length;
+  $("tbl").innerHTML = head() + `<tbody>${list.length ? rows(list, ED) : `<tr><td colspan="6" class="muted">${esc(T(ITEMS.length ? "Tidak ada yang cocok dengan filter." : "Belum ada produk / fitur. Klik + Tambah produk / fitur."))}</td></tr>`}</tbody>`;
+  if (ED) $("tbl").querySelectorAll("tr[data-id]").forEach((tr) => {
+    tr.onclick = () => edit(ITEMS.find((x) => x.id === tr.dataset.id));
+    tr.onkeydown = (e) => { if (e.key === "Enter") tr.onclick(); };
+  });
+}
+async function load() { ITEMS = (await api("GET")).items; render(); }
+$("fStatus").onchange = render;
+$("fQ").oninput = render;
+
+function edit(x) {
+  cur = x || null;
+  $("dlgTitle").textContent = T(cur ? "Ubah produk / fitur" : "Tambah produk / fitur");
+  const f = $("frm");
+  for (const k of ["name", "description", "objective", "remarks"]) f.elements[k].value = cur ? cur[k] || "" : "";
+  f.elements.status.value = cur ? cur.status : C.STATUSES[0];
+  $("del").hidden = !cur;
+  $("dlg").showModal();
+}
+$("add").onclick = () => edit(null);
+$("frm").onsubmit = (e) => {
+  if (e.submitter && e.submitter.value === "cancel") return;
+  e.preventDefault();
+  const f = $("frm"), body = Object.fromEntries(["name", "description", "status", "objective", "remarks"].map((k) => [k, f.elements[k].value]));
+  busy($("save"), async () => {
+    await (cur ? api("PATCH", { id: cur.id, ...body }) : api("POST", body));
+    $("dlg").close(); flash(T("Tersimpan.")); await load();
+  });
+};
+$("del").onclick = () => {
+  if (!cur || !confirm(T("Hapus produk / fitur ini?") + "\n" + cur.name)) return;
+  busy($("del"), async () => { await api("DELETE", { id: cur.id }); $("dlg").close(); flash(T("Terhapus.")); await load(); });
+};
+
+$("pdf").onclick = () => {
+  const list = shown(), st = $("fStatus").value;
+  const today = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" });
+  $("print").innerHTML = `<img class="logo" src="/brand/ikisi-color.png" alt="iKISI">
+    <h1>Product / Feature Report</h1>
+    <div>${esc(today)} · ${esc(me.name)}${st ? " · " + esc(T("Status")) + ": " + esc(T(st)) : ""} · ${list.length} ${esc(T("produk / fitur"))}</div>
+    <table style="margin-top:4mm;border-collapse:collapse;width:100%">${head()}<tbody>${rows(list, false)}</tbody></table>`;
+  window.print();
+};
+
+load().catch((e) => flash(e.message, true));
+</script>
+</body>
+</html>
