@@ -67,6 +67,16 @@ label.chk input{width:18px;height:18px;min-height:0}
 .fld .lh{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px}
 .fmt{display:inline-flex;gap:4px;margin-left:auto}
 .fmt button{min-width:28px;min-height:26px;padding:0 6px;border:1px solid var(--line);background:var(--card);border-radius:6px;cursor:pointer;color:var(--t)}
+dialog{border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:var(--t);max-width:560px;width:calc(100% - 32px);max-height:85vh;padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+.ord,.ord ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ord > li{border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg)}
+.ord .gh{display:flex;gap:8px;align-items:center;font-weight:800;margin-bottom:6px;cursor:grab}
+.ord ol li{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:6px 10px;cursor:grab}
+.ord .grip{color:var(--t2);user-select:none}
+.ord li.dragging{opacity:.45}
+.ord li.over-up{box-shadow:0 -3px 0 var(--g)}
+.ord li.over-down{box-shadow:0 3px 0 var(--g)}
 @media (max-width:980px){.main,.ed{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
@@ -76,6 +86,7 @@ label.chk input{width:18px;height:18px;min-height:0}
     <h1>Tur Layar</h1>
     <span class="muted small" id="who" translate="no"></span>
     <span class="sp"></span>
+    <button class="btn" id="order" type="button">Atur urutan</button>
     <button class="btn" id="home" type="button">Salin link Kenali Menu</button>
     <button class="btn pri" id="add" type="button">+ Tur baru</button>
   </div>
@@ -130,6 +141,13 @@ label.chk input{width:18px;height:18px;min-height:0}
     <div class="card muted" id="none">Pilih tur di kiri, atau klik + Tur baru.</div>
   </div>
 </div>
+
+<dialog id="ordDlg" aria-labelledby="ordH">
+  <h2 id="ordH">Atur urutan</h2>
+  <p class="muted small" style="margin:-4px 0 12px">Seret kategori (⠿) dan tur di dalamnya. Urutan ini dipakai di halaman Kenali Menu. Tur baru masuk paling belakang di kategorinya.</p>
+  <ol class="ord" id="ordList"></ol>
+  <div class="row" style="margin-top:14px"><span class="sp"></span><button class="btn" id="ordCancel" type="button">Batal</button><button class="btn pri" id="ordSave" type="button">Simpan urutan</button></div>
+</dialog>
 
 <script>
 const C = window.ST, me = C.me, $ = (id) => document.getElementById(id);
@@ -304,6 +322,39 @@ $("delTour").onclick = () => {
     $("editor").hidden = true; $("none").hidden = false; flash(T("Terhapus.")); await loadList();
   });
 };
+
+/* ---------- urutan kategori & tur (halaman Kenali Menu) ---------- */
+let GROUPS = [], odrag = null;
+/** Seret & lepas di satu daftar (ol): ubah urutan arr lalu gambar ulang. Daftar bersarang tidak saling campur. */
+function sortable(ol, arr) {
+  [...ol.children].forEach((li, i) => {
+    const clear = () => li.classList.remove("over-up", "over-down");
+    li.draggable = true;
+    li.ondragstart = (e) => { e.stopPropagation(); odrag = { ol, i }; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", ""); li.classList.add("dragging"); };
+    li.ondragend = (e) => { e.stopPropagation(); li.classList.remove("dragging"); odrag = null; };
+    li.ondragover = (e) => { if (!odrag || odrag.ol !== ol || odrag.i === i) return; e.preventDefault(); e.stopPropagation(); clear(); li.classList.add(odrag.i > i ? "over-up" : "over-down"); };
+    li.ondragleave = clear;
+    li.ondrop = (e) => { if (!odrag || odrag.ol !== ol) return; e.preventDefault(); e.stopPropagation(); clear(); const [x] = arr.splice(odrag.i, 1); arr.splice(i, 0, x); odrag = null; drawOrder(); };
+  });
+}
+function drawOrder() {
+  $("ordList").innerHTML = GROUPS.map((g) => `<li><div class="gh"><span class="grip" aria-hidden="true">⠿</span><span translate="${g.cat ? "no" : "yes"}">${g.cat ? esc(g.cat) : esc(T("Tanpa kategori"))}</span><span class="muted small">${g.tours.length}</span></div>
+    <ol>${g.tours.map((t) => `<li><span class="grip" aria-hidden="true">⠿</span><span translate="no">${fmt(t.title)}</span><span class="sp"></span><span class="tag${t.pub ? "" : " off"}">${esc(T(t.pub ? "Tampil" : "Draf"))}</span></li>`).join("")}</ol></li>`).join("");
+  sortable($("ordList"), GROUPS);
+  [...$("ordList").children].forEach((li, gi) => sortable(li.querySelector("ol"), GROUPS[gi].tours));
+}
+$("order").onclick = () => busy($("order"), async () => {
+  const L = (await api("GET", "/api/tours")).tours.sort((a, b) => (a.ord ?? 1e9) - (b.ord ?? 1e9) || String(a.updated_at).localeCompare(String(b.updated_at)));
+  GROUPS = [];
+  for (const t of L) { let g = GROUPS.find((x) => x.cat === t.cat); if (!g) GROUPS.push(g = { cat: t.cat, tours: [] }); g.tours.push(t); }
+  if (!GROUPS.length) { flash(T("Belum ada tur."), true); return; }
+  drawOrder(); $("ordDlg").showModal();
+});
+$("ordCancel").onclick = () => $("ordDlg").close();
+$("ordSave").onclick = () => busy($("ordSave"), async () => {
+  await api("POST", "/api/order", { ids: GROUPS.flatMap((g) => g.tours.map((t) => t.id)) });
+  $("ordDlg").close(); flash(T("Urutan tersimpan."));
+});
 
 loadList().catch((e) => flash(e.message, true));
 </script>

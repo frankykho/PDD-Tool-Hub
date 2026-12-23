@@ -41,9 +41,12 @@ export default {
   "Kategori": "Category", "mis. Beranda": "e.g. Home",
   "Tampilkan di Kenali Menu": "Show on Know the Menu",
   "Tampil": "Shown", "Draf": "Draft",
+  "Atur urutan": "Arrange order", "Simpan urutan": "Save order", "Batal": "Cancel", "Urutan tersimpan.": "Order saved.", "Urutan kosong.": "The order is empty.",
+  "Tanpa kategori": "No category",
+  "Seret kategori (⠿) dan tur di dalamnya. Urutan ini dipakai di halaman Kenali Menu. Tur baru masuk paling belakang di kategorinya.": "Drag categories (⠿) and the tours inside them. This order is used on the Know the Menu page. New tours go to the end of their category.",
   // halaman nasabah
   "KENALI MENU": "KNOW THE MENU", "Pilih menu": "Choose menu", "Tutup": "Close",
-  "Kembali": "Back", "Lanjut": "Next", "Ulangi": "Start over",
+  "Kembali": "Back", "Lanjut": "Next", "Ulangi": "Start over", "Halaman awal": "Home",
   "Ketuk {x} untuk melihat panduannya": "Tap {x} to see its guide",
   "Tutup penjelasan": "Close explanation", "Tujuan:": "Purpose:", "Buka panduannya": "Open the guide",
   // halaman awal (/menu)

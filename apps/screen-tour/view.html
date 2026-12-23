@@ -43,6 +43,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .bot{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
 .bot .in{max-width:520px;margin:0 auto;display:flex;align-items:center;gap:10px}
 .btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 22px;font-weight:700;min-height:44px}
+.home{color:var(--t);text-decoration:none;font-weight:600;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 4px}
 .btn.pri{background:var(--g);border-color:var(--g);color:#fff}
 .btn:disabled{opacity:.45;cursor:default}
 dialog{border:0;border-radius:16px 16px 0 0;margin:auto auto 0;width:100%;max-width:520px;max-height:75vh;padding:0;background:var(--card);color:var(--t)}
@@ -66,6 +67,7 @@ dialog li .n{min-width:26px;color:var(--t2);font-size:13px}
   <div class="stage" id="stage"></div>
 </div>
 <div class="bot"><div class="in">
+  <a class="home" href="/menu">⌂ <span>Halaman awal</span></a>
   <span class="sp"></span>
   <button class="btn" id="prev" type="button">Kembali</button>
   <button class="btn pri" id="next" type="button">Lanjut</button>

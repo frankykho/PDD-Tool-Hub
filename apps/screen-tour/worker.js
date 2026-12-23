@@ -73,9 +73,9 @@ const inline = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
    TABEL (insight-db, awalan st_)
    ========================================================= */
 export async function stMigrate(env) {
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS st_tours (id TEXT PRIMARY KEY, title TEXT NOT NULL, image TEXT, iw INTEGER, ih INTEGER, spots TEXT, created_by TEXT, created_at TEXT, updated_by TEXT, updated_at TEXT, cat TEXT, pub INTEGER DEFAULT 0)").run();
-  // tabel lama (sebelum halaman Kenali Menu): tambah kategori & tanda tampil; "duplicate column" = sudah ada
-  for (const c of ["cat TEXT", "pub INTEGER DEFAULT 0"])
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS st_tours (id TEXT PRIMARY KEY, title TEXT NOT NULL, image TEXT, iw INTEGER, ih INTEGER, spots TEXT, created_by TEXT, created_at TEXT, updated_by TEXT, updated_at TEXT, cat TEXT, pub INTEGER DEFAULT 0, ord INTEGER)").run();
+  // tabel lama: tambah kategori, tanda tampil, & urutan manual; "duplicate column" = sudah ada
+  for (const c of ["cat TEXT", "pub INTEGER DEFAULT 0", "ord INTEGER"])
     await env.DB.prepare("ALTER TABLE st_tours ADD COLUMN " + c).run().catch((e) => { if (!/duplicate column/i.test(e.message)) throw e; });
 }
 let ready = false, retryAt = 0;
@@ -117,9 +117,9 @@ function view(env, t) {
   const head = `<title>${esc(plain(t.title))}</title>${profileScript(env)}${themeHead("", EN)}<script>window.TOUR=${inline(pub(t))};</script>`;
   return VIEW.replace("<title>Tur Layar</title>", () => head);
 }
-/** Halaman awal: tur bertanda tampil yang sudah punya screenshot & menu; urut kategori lalu waktu dibuat. */
+/** Halaman awal: tur bertanda tampil yang sudah punya screenshot & menu, sesuai urutan manual (tur baru di belakang). */
 async function home(env) {
-  const rows = (await env.DB.prepare("SELECT id, title, cat, spots, iw, ih, updated_at FROM st_tours WHERE pub=1 AND image IS NOT NULL ORDER BY created_at").all()).results;
+  const rows = (await env.DB.prepare("SELECT id, title, cat, spots, iw, ih, updated_at FROM st_tours WHERE pub=1 AND image IS NOT NULL ORDER BY ord IS NULL, ord, created_at").all()).results;
   const tours = rows.map((r) => ({ id: r.id, title: r.title, cat: r.cat || "", iw: r.iw, ih: r.ih, img: imgUrl(r), menus: parse(r.spots).map((p) => p.name) })).filter((t) => t.menus.length);
   const app = (profile(env).app || {}).name || "";
   const head = `<title>${esc(app ? "Kenali Menu " + app : "Kenali Menu Aplikasi")}</title>${profileScript(env)}${themeHead("", EN)}<script>window.HOME=${inline({ app, tours })};</script>`;
@@ -130,12 +130,19 @@ const ID_RE = /^\/api\/tours\/([0-9a-f-]{36})$/;
 async function api(req, env, u, me) {
   const path = u.pathname, m = req.method, id = (path.match(ID_RE) || [])[1];
   if (m === "GET" && path === "/api/tours")
-    return json({ tours: (await env.DB.prepare("SELECT id, title, cat, pub, spots, image IS NOT NULL AS has_img, updated_at, updated_by FROM st_tours ORDER BY updated_at DESC").all()).results
-      .map((r) => ({ id: r.id, title: r.title, cat: r.cat || "", pub: !!r.pub, n: parse(r.spots).length, has_img: !!r.has_img, updated_at: r.updated_at, updated_by: r.updated_by })) });
+    return json({ tours: (await env.DB.prepare("SELECT id, title, cat, pub, ord, spots, image IS NOT NULL AS has_img, updated_at, updated_by FROM st_tours ORDER BY updated_at DESC").all()).results
+      .map((r) => ({ id: r.id, title: r.title, cat: r.cat || "", pub: !!r.pub, ord: r.ord, n: parse(r.spots).length, has_img: !!r.has_img, updated_at: r.updated_at, updated_by: r.updated_by })) });
   if (m === "POST" && path === "/api/tours") {
     const b = await req.json().catch(() => ({})), t = new Date().toISOString(), nid = crypto.randomUUID();
     await env.DB.prepare("INSERT INTO st_tours (id, title, spots, created_by, created_at, updated_by, updated_at) VALUES (?, ?, '[]', ?, ?, ?, ?)").bind(nid, s(b.title, 120) || "Tur baru", me.u, t, me.u, t).run();
     return json({ id: nid });
+  }
+  // urutan manual: daftar id dari atas ke bawah (kategori mengikuti tur pertamanya di daftar ini)
+  if (m === "POST" && path === "/api/order") {
+    const b = await req.json().catch(() => ({})), ids = Array.isArray(b.ids) ? b.ids.filter((x) => typeof x === "string" && /^[0-9a-f-]{36}$/.test(x)).slice(0, 500) : [];
+    if (!ids.length) return json({ error: "Urutan kosong." }, 400);
+    await env.DB.batch(ids.map((x, i) => env.DB.prepare("UPDATE st_tours SET ord=? WHERE id=?").bind(i, x)));
+    return json({ ok: true });
   }
   if (!id) return json({ error: "Tidak ditemukan" }, 404);
   if (m === "GET") {

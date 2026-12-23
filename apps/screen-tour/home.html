@@ -61,8 +61,8 @@ const card = (t) => `<a class="tc" href="/v/${t.id}"><div class="th"><img src="$
   <div class="b"><b translate="no">${fmt(t.title)}</b><span>${esc(T("{x} menu", t.menus.length))}</span></div></a>`;
 function all() {
   if (!D.tours.length) return `<p class="empty">${esc(T("Belum ada menu yang bisa dikenali."))}</p>`;
-  // kategori sesuai urutan tur pertamanya; tur tanpa kategori di "Lainnya" paling bawah
-  const cats = [...new Set(D.tours.map((t) => t.cat))].sort((a, b) => (a === "") - (b === ""));
+  // kategori sesuai urutan tur pertamanya (urutan diatur di editor: Atur urutan)
+  const cats = [...new Set(D.tours.map((t) => t.cat))];
   return cats.map((c) => { const L = D.tours.filter((t) => t.cat === c);
     return `<section class="sec"><h2><span translate="${c ? "no" : "yes"}">${c ? fmt(c) : esc(T(cats.length > 1 ? "Lainnya" : "Semua tur"))}</span><span class="muted">${L.length}</span></h2><div class="grid">${L.map(card).join("")}</div></section>`; }).join("");
 }

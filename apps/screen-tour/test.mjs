@@ -24,7 +24,7 @@ function d1() {
     first: async () => db.prepare(sql).get(...args) ?? null,
     run: async () => { const r = db.prepare(sql).run(...args); return { success: true, meta: { changes: r.changes } }; },
   });
-  return { db, prepare: (sql) => st(sql) };
+  return { db, prepare: (sql) => st(sql), batch: async (list) => { const out = []; for (const x of list) out.push(await x.run()); return out; } };
 }
 const SECRET = "s".repeat(40), HUB = "https://hub.acme.test", BASE = "https://tour.acme.test";
 const env = { SSO_SECRET: SECRET, DB: d1(), HUB_URL: HUB, PROFILE: JSON.stringify({ urls: { hub: HUB, tour: BASE } }) };
@@ -106,10 +106,19 @@ assert.ok(!("spots" in ht[0]) && !("image" in ht[0]), "halaman Kenali Menu hanya
 assert.deepEqual((await (await call("GET", "/api/tours", null, "editor")).json()).tours.map((t) => [t.title, t.pub, t.cat]).sort(), [["Home", true, "Beranda"], ["Kosong", true, ""]]);
 await call("PUT", `/api/tours/${id}`, { title: "Home", cat: "Beranda", spots }, "editor");
 assert.deepEqual(await homeTours(), [], "tanda tampil dilepas -> hilang dari halaman Kenali Menu");
-// tabel lama tanpa kolom cat / pub ikut dimigrasi
+// urutan manual: kategori ikut tur pertamanya, tur tanpa urutan di belakang
+const mk = async (title, cat) => { const { id: x } = await (await call("POST", "/api/tours", { title }, "editor")).json(); await call("PUT", `/api/tours/${x}`, { title, cat, pub: true, spots, image: img, iw: 10, ih: 10 }, "editor"); return x; };
+const a1 = await mk("A1", "Akun"), b1 = await mk("B1", "Beranda"), a2 = await mk("A2", "Akun");
+assert.deepEqual((await homeTours()).map((t) => t.title), ["A1", "B1", "A2"], "tanpa urutan = waktu dibuat");
+assert.equal((await call("POST", "/api/order", { ids: [b1, a2] }, "editor")).status, 200);
+assert.deepEqual((await homeTours()).map((t) => t.title), ["B1", "A2", "A1"], "urutan manual dulu, sisanya di belakang");
+assert.equal((await call("POST", "/api/order", { ids: ["bukan-id"] }, "editor")).status, 400);
+assert.equal((await call("POST", "/api/order", { ids: [a1] }, "editor", "https://evil.test")).status, 403);
+for (const x of [a1, b1, a2]) await call("DELETE", `/api/tours/${x}`, null, "editor");
+// tabel lama tanpa kolom cat / pub / ord ikut dimigrasi
 const old = d1(); old.db.exec("CREATE TABLE st_tours (id TEXT PRIMARY KEY, title TEXT NOT NULL, image TEXT, iw INTEGER, ih INTEGER, spots TEXT, created_by TEXT, created_at TEXT, updated_by TEXT, updated_at TEXT)");
 await stMigrate({ DB: old }); await stMigrate({ DB: old });
-assert.ok(old.db.prepare("SELECT cat, pub FROM st_tours").all());
+assert.ok(old.db.prepare("SELECT cat, pub, ord FROM st_tours").all());
 
 // hapus
 assert.equal((await call("DELETE", `/api/tours/${id}`, null, "editor")).status, 200);
