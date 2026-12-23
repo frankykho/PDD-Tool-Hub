@@ -37,10 +37,20 @@ export default {
   "Tebal": "Bold", "Miring": "Italic", "teks": "text",
   "Tebal: **teks** · miring: *teks* (pilih teks lalu klik B / I, atau Ctrl+B / Ctrl+I).": "Bold: **text** · italic: *text* (select text, then click B / I, or Ctrl+B / Ctrl+I).",
   "Seret menu (⠿) untuk mengubah urutan.": "Drag a menu (⠿) to change the order.",
+  "Salin link Kenali Menu": "Copy Know the Menu link",
+  "Kategori": "Category", "mis. Beranda": "e.g. Home",
+  "Tampilkan di Kenali Menu": "Show on Know the Menu",
+  "Tampil": "Shown", "Draf": "Draft",
   // halaman nasabah
-  "PANDUAN": "GUIDE", "Pilih menu": "Choose menu", "Tutup": "Close",
+  "KENALI MENU": "KNOW THE MENU", "Pilih menu": "Choose menu", "Tutup": "Close",
   "Kembali": "Back", "Lanjut": "Next", "Ulangi": "Start over",
   "Ketuk {x} untuk melihat panduannya": "Tap {x} to see its guide",
   "Tujuan:": "Purpose:", "Buka panduannya": "Open the guide",
+  // halaman awal (/menu)
+  "Kenali Menu Aplikasi": "Know the App Menu", "Kenali Menu {x}": "Know the {x} Menu", "Kenali Menu": "Know the Menu", "Semua tur": "All tours",
+  "Pilih layar aplikasi, lalu ketuk menu yang ingin kamu ketahui.": "Choose an app screen, then tap the menu you want to learn about.",
+  "Cari menu, mis. top up": "Search menus, e.g. top up", "Cari menu": "Search menus",
+  "Belum ada menu yang bisa dikenali.": "No menus to explore yet.", "Lainnya": "Others", "di {x}": "on {x}",
+  "Hasil untuk “{x}”": "Results for “{x}”", "Tidak ada menu yang cocok. Coba kata lain.": "No matching menus. Try another word.",
   "Screenshot belum diunggah.": "No screenshot uploaded yet.", "Belum ada menu di tur ini.": "This tour has no menus yet.",
 };

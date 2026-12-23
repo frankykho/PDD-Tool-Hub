@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Tur Layar</title>
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--line:#e2e8e4;--t:#17251d;--t2:#5b6d62;--g:#1f7a4d;--g2:#e3f2e9;--font:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 var(--font)}
+input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+a{color:inherit}
+.wrap{max-width:960px;margin:0 auto;padding:0 16px}
+.hero{background:linear-gradient(160deg,var(--g2),var(--card) 70%);border-bottom:1px solid var(--line);padding:28px 0 22px}
+.hero h1{margin:0 0 4px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-.3px}
+.hero p{margin:0 0 16px;color:var(--t2)}
+.search{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 12px;min-height:48px;max-width:560px}
+.search:focus-within{border-color:var(--g);box-shadow:0 0 0 3px rgba(31,122,77,.15)}
+.search input{flex:1;border:0;outline:0;background:transparent;min-height:46px;font-size:16px;min-width:0}
+.sec{padding:22px 0 4px}
+.sec h2{margin:0 0 12px;font-size:18px;font-weight:800}
+.sec h2 .muted{font-weight:500;font-size:13px;margin-left:6px}
+.muted{color:var(--t2)}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.tc{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;text-decoration:none;transition:box-shadow .15s,transform .15s}
+.tc:hover,.tc:focus-visible{box-shadow:0 6px 20px rgba(0,0,0,.08);transform:translateY(-1px)}
+.tc:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.tc .th{aspect-ratio:3/4;background:#eef2ef;overflow:hidden;border-bottom:1px solid var(--line)}
+.tc .th img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.tc .b{padding:10px 12px 12px;display:grid;gap:2px}
+.tc .b b{font-weight:700;line-height:1.3}
+.tc .b span{font-size:13px;color:var(--t2)}
+.hits{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.hits a{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;text-decoration:none}
+.hits a::after{content:"›";margin-left:auto;color:var(--g);font-size:22px;line-height:1}
+.hits small{display:block;color:var(--t2)}
+.empty{padding:28px 0;color:var(--t2)}
+.foot{padding:28px 0 40px;color:var(--t2);font-size:13px}
+@media (prefers-reduced-motion:reduce){.tc{transition:none}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+  <h1 id="ttl" translate="no"></h1>
+  <p>Pilih layar aplikasi, lalu ketuk menu yang ingin kamu ketahui.</p>
+  <label class="search"><span aria-hidden="true">🔍</span><input id="q" type="search" placeholder="Cari menu, mis. top up" autocomplete="off" aria-label="Cari menu"></label>
+</div></header>
+<main class="wrap" id="main"></main>
+<script>
+const D = window.HOME, $ = (id) => document.getElementById(id);
+const T = (s, v) => { s = window.hubT ? window.hubT(s) : s; return v != null ? s.replace("{x}", v) : s; };
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// **tebal** dan *miring* (sama dengan editor); plain = tanpa tanda, untuk pencarian & atribut
+const fmt = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*(.+?)\*/g, "<i>$1</i>");
+const plain = (s) => String(s ?? "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/\*(.+?)\*/g, "$1");
+$("ttl").textContent = D.app ? T("Kenali Menu {x}", D.app) : T("Kenali Menu Aplikasi");
+
+const card = (t) => `<a class="tc" href="/v/${t.id}"><div class="th"><img src="${esc(t.img)}" alt="" loading="lazy" width="${t.iw}" height="${t.ih}"></div>
+  <div class="b"><b translate="no">${fmt(t.title)}</b><span>${esc(T("{x} menu", t.menus.length))}</span></div></a>`;
+function all() {
+  if (!D.tours.length) return `<p class="empty">${esc(T("Belum ada menu yang bisa dikenali."))}</p>`;
+  // kategori sesuai urutan tur pertamanya; tur tanpa kategori di "Lainnya" paling bawah
+  const cats = [...new Set(D.tours.map((t) => t.cat))].sort((a, b) => (a === "") - (b === ""));
+  return cats.map((c) => { const L = D.tours.filter((t) => t.cat === c);
+    return `<section class="sec"><h2><span translate="${c ? "no" : "yes"}">${c ? fmt(c) : esc(T(cats.length > 1 ? "Lainnya" : "Semua tur"))}</span><span class="muted">${L.length}</span></h2><div class="grid">${L.map(card).join("")}</div></section>`; }).join("");
+}
+function results(q) {
+  const k = q.toLowerCase(), hits = [];
+  // menu yang cocok langsung membuka tur di menu itu (#nomor)
+  for (const t of D.tours) t.menus.forEach((m, i) => { if (plain(m).toLowerCase().includes(k)) hits.push(`<li><a href="/v/${t.id}#${i + 1}"><span><b translate="no">${fmt(m)}</b><small translate="no">${esc(T("di {x}", plain(t.title)))}</small></span></a></li>`); });
+  const tours = D.tours.filter((t) => (plain(t.title) + " " + plain(t.cat)).toLowerCase().includes(k));
+  return `<section class="sec"><h2>${esc(T("Hasil untuk “{x}”", q))}</h2>`
+    + (hits.length ? `<ul class="hits">${hits.join("")}</ul>` : "")
+    + (tours.length ? `<div class="grid" style="margin-top:12px">${tours.map(card).join("")}</div>` : "")
+    + (hits.length || tours.length ? "" : `<p class="empty">${esc(T("Tidak ada menu yang cocok. Coba kata lain."))}</p>`) + `</section>`;
+}
+const draw = () => { const q = $("q").value.trim(); $("main").innerHTML = q ? results(q) : all(); };
+$("q").oninput = draw;
+addEventListener("hub-lang", () => { $("ttl").textContent = D.app ? T("Kenali Menu {x}", D.app) : T("Kenali Menu Aplikasi"); draw(); });
+draw();
+</script>
+</body>
+</html>

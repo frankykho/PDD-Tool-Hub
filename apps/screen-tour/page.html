@@ -59,6 +59,10 @@ textarea{min-height:76px;resize:vertical}
 .spots li.over-up{box-shadow:0 -3px 0 var(--g)}
 .spots li.over-down{box-shadow:0 3px 0 var(--g)}
 .dirty{color:#b45309;font-weight:700}
+label.chk{display:flex;align-items:center;gap:6px;align-self:end;min-height:40px;font-weight:600}
+label.chk input{width:18px;height:18px;min-height:0}
+.tag{font-size:11px;font-weight:700;border-radius:999px;padding:0 7px;background:var(--g2);color:var(--g)}
+.tag.off{background:var(--line);color:var(--t2)}
 .fld{display:grid;gap:4px}
 .fld .lh{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px}
 .fmt{display:inline-flex;gap:4px;margin-left:auto}
@@ -72,6 +76,7 @@ textarea{min-height:76px;resize:vertical}
     <h1>Tur Layar</h1>
     <span class="muted small" id="who" translate="no"></span>
     <span class="sp"></span>
+    <button class="btn" id="home" type="button">Salin link Kenali Menu</button>
     <button class="btn pri" id="add" type="button">+ Tur baru</button>
   </div>
   <div id="flash" role="status" aria-live="polite"></div>
@@ -80,6 +85,8 @@ textarea{min-height:76px;resize:vertical}
     <div class="card" id="editor" hidden>
       <div class="row" style="margin-bottom:12px">
         <div class="fld" style="flex:1;min-width:220px"><div class="lh"><label for="title">Judul tur</label><span class="fmt" data-for="title"></span></div><input id="title" maxlength="120" placeholder="mis. Halaman Home"></div>
+        <label style="min-width:180px">Kategori<input id="cat" maxlength="60" list="cats" placeholder="mis. Beranda"></label><datalist id="cats"></datalist>
+        <label class="chk"><input id="pub" type="checkbox"> Tampilkan di Kenali Menu</label>
         <span class="dirty small" id="dirty" hidden>Belum disimpan</span>
         <button class="btn pri" id="save" type="button">Simpan</button>
       </div>
@@ -152,14 +159,15 @@ const leave = () => !dirty || confirm(T("Perubahan belum disimpan. Tinggalkan?")
 /* ---------- daftar tur ---------- */
 async function loadList(pick) {
   TOURS = (await api("GET", "/api/tours")).tours;
-  $("tours").innerHTML = TOURS.length ? TOURS.map((t) => `<button type="button" data-id="${t.id}" aria-current="${!!tour && tour.id === t.id}"><b translate="no">${fmt(t.title)}</b><span class="muted small">${esc(T("{x} menu", t.n))}${t.has_img ? "" : " · " + esc(T("tanpa screenshot"))}</span></button>`).join("")
+  $("tours").innerHTML = TOURS.length ? TOURS.map((t) => `<button type="button" data-id="${t.id}" aria-current="${!!tour && tour.id === t.id}"><b translate="no">${fmt(t.title)}</b><span class="muted small"><span class="tag${t.pub ? "" : " off"}">${esc(T(t.pub ? "Tampil" : "Draf"))}</span> ${t.cat ? `<span translate="no">${esc(t.cat)}</span> · ` : ""}${esc(T("{x} menu", t.n))}${t.has_img ? "" : " · " + esc(T("tanpa screenshot"))}</span></button>`).join("")
     : `<p class="muted">${esc(T("Belum ada tur."))}</p>`;
   $("tours").querySelectorAll("button").forEach((b) => (b.onclick = () => { if (leave()) openTour(b.dataset.id); }));
+  $("cats").innerHTML = [...new Set(TOURS.map((t) => t.cat).filter(Boolean))].map((c) => `<option value="${esc(c)}">`).join("");
   if (pick) await openTour(pick);
 }
 async function openTour(id) {
   tour = (await api("GET", "/api/tours/" + id)).tour; sel = tour.spots.length ? 0 : -1; newImg = null; redraw = false; setDirty(false);
-  $("title").value = tour.title;
+  $("title").value = tour.title; $("cat").value = tour.cat; $("pub").checked = tour.pub;
   $("editor").hidden = false; $("none").hidden = true;
   $("tours").querySelectorAll("button").forEach((b) => b.setAttribute("aria-current", b.dataset.id === id));
   drawStage(); drawSpots();
@@ -204,7 +212,7 @@ for (const [id, k] of Object.entries(field)) $(id).oninput = () => {
   tour.spots[sel][k] = $(id).value; setDirty(true);
   if (k === "name") { const b = $("spots").querySelector(`[data-i="${sel}"] span:last-child`); if (b) b.innerHTML = $(id).value ? fmt($(id).value) : esc(T("(tanpa nama)")); }
 };
-$("title").oninput = () => setDirty(true);
+$("title").oninput = $("cat").oninput = $("pub").onchange = () => setDirty(true);
 // tombol B / I dan Ctrl+B / Ctrl+I: bungkus teks terpilih dengan ** atau *
 function wrap(el, m) {
   const a = el.selectionStart, b = el.selectionEnd, t = el.value.slice(a, b) || T("teks");
@@ -279,14 +287,16 @@ $("file").onchange = () => {
 
 /* ---------- simpan, pratinjau, hapus ---------- */
 $("save").onclick = () => busy($("save"), async () => {
-  const body = { title: $("title").value, spots: tour.spots };
+  const body = { title: $("title").value, cat: $("cat").value, pub: $("pub").checked, spots: tour.spots };
   if (newImg) Object.assign(body, { image: newImg.data, iw: newImg.w, ih: newImg.h });
   await api("PUT", "/api/tours/" + tour.id, body);
   setDirty(false); flash(T("Tersimpan.")); await loadList(tour.id);
 });
 const link = () => location.origin + "/v/" + tour.id;
+const copy = async (url) => { try { await navigator.clipboard.writeText(url); flash(T("Link tersalin.")); } catch { prompt(T("Salin link ini:"), url); } };
+$("home").onclick = () => copy(location.origin + "/menu");
 $("view").onclick = () => { if (dirty) flash(T("Simpan dulu supaya pratinjau menampilkan perubahan terbaru."), true); open(link(), "_blank", "noopener"); };
-$("copy").onclick = async () => { try { await navigator.clipboard.writeText(link()); flash(T("Link tersalin.")); } catch { prompt(T("Salin link ini:"), link()); } };
+$("copy").onclick = () => copy(link());
 $("delTour").onclick = () => {
   if (!confirm(T("Hapus tur ini?") + "\n" + tour.title)) return;
   busy($("delTour"), async () => {

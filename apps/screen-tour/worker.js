@@ -3,16 +3,18 @@
 // Login lewat Tool Hub (app "tour") untuk membuat & mengubah tur. Secret: SSO_SECRET (sama dengan Tool Hub).
 // - "/"          -> editor (hanya di dalam dashboard Tool Hub)
 // - "/api/*"     -> data tur (editor / admin)
+// - "/menu"      -> halaman awal "Kenali Menu" untuk nasabah (publik): satu link berisi semua tur yang ditandai "tampil", per kategori
 // - "/v/<id>"    -> halaman tur untuk nasabah (publik)
 // - "/img/<id>"  -> screenshot tur (publik)
 // DB = insight-db (dipakai bersama karena akun gratis maks. 10 database D1); semua tabel berawalan st_.
 // Screenshot disimpan di D1 sebagai data URL (sudah dikecilkan di browser, maks. ~1,3 MB) supaya tidak perlu commit / deploy.
 import { Buffer } from "node:buffer";
-import { title, profileScript } from "../../shared/profile.js";
+import { title, profileScript, profile } from "../../shared/profile.js";
 import { themeHead } from "../../shared/theme.js";
 import EN from "./i18n.js";
 import PAGE from "./page.html";
 import VIEW from "./view.html";
+import HOME from "./home.html";
 
 /* =========================================================
    LOGIN LEWAT TOOL HUB (sama dengan Product Tracker)
@@ -71,7 +73,10 @@ const inline = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
    TABEL (insight-db, awalan st_)
    ========================================================= */
 export async function stMigrate(env) {
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS st_tours (id TEXT PRIMARY KEY, title TEXT NOT NULL, image TEXT, iw INTEGER, ih INTEGER, spots TEXT, created_by TEXT, created_at TEXT, updated_by TEXT, updated_at TEXT)").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS st_tours (id TEXT PRIMARY KEY, title TEXT NOT NULL, image TEXT, iw INTEGER, ih INTEGER, spots TEXT, created_by TEXT, created_at TEXT, updated_by TEXT, updated_at TEXT, cat TEXT, pub INTEGER DEFAULT 0)").run();
+  // tabel lama (sebelum halaman Kenali Menu): tambah kategori & tanda tampil; "duplicate column" = sudah ada
+  for (const c of ["cat TEXT", "pub INTEGER DEFAULT 0"])
+    await env.DB.prepare("ALTER TABLE st_tours ADD COLUMN " + c).run().catch((e) => { if (!/duplicate column/i.test(e.message)) throw e; });
 }
 let ready = false, retryAt = 0;
 // Persiapan tabel ikut MENULIS ke D1. Kalau ditolak (mis. kuota tulis harian habis), data tetap bisa dibaca; dicoba lagi 10 menit kemudian.
@@ -97,7 +102,9 @@ export function cleanSpots(list) {
 }
 const IMG_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/;
 const parse = (v) => { try { const o = JSON.parse(v); return Array.isArray(o) ? o : []; } catch { return []; } };
-const pub = (r) => ({ id: r.id, title: r.title, iw: r.iw, ih: r.ih, spots: parse(r.spots), img: r.image ? `/img/${r.id}?v=${encodeURIComponent(r.updated_at)}` : "", updated_at: r.updated_at });
+const imgUrl = (r) => `/img/${r.id}?v=${encodeURIComponent(r.updated_at)}`;
+const pub = (r) => ({ id: r.id, title: r.title, cat: r.cat || "", pub: !!r.pub, iw: r.iw, ih: r.ih, spots: parse(r.spots), img: r.image ? imgUrl(r) : "", updated_at: r.updated_at });
+const plain = (v) => String(v || "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/\*(.+?)\*/g, "$1");
 
 /* =========================================================
    HALAMAN & API
@@ -107,16 +114,24 @@ function page(env, me) {
   return PAGE.replace("<title>Tur Layar</title>", () => head);
 }
 function view(env, t) {
-  const head = `<title>${esc(t.title.replace(/\*\*(.+?)\*\*/g, "$1").replace(/\*(.+?)\*/g, "$1"))}</title>${profileScript(env)}${themeHead("", EN)}<script>window.TOUR=${inline(pub(t))};</script>`;
+  const head = `<title>${esc(plain(t.title))}</title>${profileScript(env)}${themeHead("", EN)}<script>window.TOUR=${inline(pub(t))};</script>`;
   return VIEW.replace("<title>Tur Layar</title>", () => head);
+}
+/** Halaman awal: tur bertanda tampil yang sudah punya screenshot & menu; urut kategori lalu waktu dibuat. */
+async function home(env) {
+  const rows = (await env.DB.prepare("SELECT id, title, cat, spots, iw, ih, updated_at FROM st_tours WHERE pub=1 AND image IS NOT NULL ORDER BY created_at").all()).results;
+  const tours = rows.map((r) => ({ id: r.id, title: r.title, cat: r.cat || "", iw: r.iw, ih: r.ih, img: imgUrl(r), menus: parse(r.spots).map((p) => p.name) })).filter((t) => t.menus.length);
+  const app = (profile(env).app || {}).name || "";
+  const head = `<title>${esc(app ? "Kenali Menu " + app : "Kenali Menu Aplikasi")}</title>${profileScript(env)}${themeHead("", EN)}<script>window.HOME=${inline({ app, tours })};</script>`;
+  return HOME.replace("<title>Tur Layar</title>", () => head);
 }
 
 const ID_RE = /^\/api\/tours\/([0-9a-f-]{36})$/;
 async function api(req, env, u, me) {
   const path = u.pathname, m = req.method, id = (path.match(ID_RE) || [])[1];
   if (m === "GET" && path === "/api/tours")
-    return json({ tours: (await env.DB.prepare("SELECT id, title, spots, image IS NOT NULL AS has_img, updated_at, updated_by FROM st_tours ORDER BY updated_at DESC").all()).results
-      .map((r) => ({ id: r.id, title: r.title, n: parse(r.spots).length, has_img: !!r.has_img, updated_at: r.updated_at, updated_by: r.updated_by })) });
+    return json({ tours: (await env.DB.prepare("SELECT id, title, cat, pub, spots, image IS NOT NULL AS has_img, updated_at, updated_by FROM st_tours ORDER BY updated_at DESC").all()).results
+      .map((r) => ({ id: r.id, title: r.title, cat: r.cat || "", pub: !!r.pub, n: parse(r.spots).length, has_img: !!r.has_img, updated_at: r.updated_at, updated_by: r.updated_by })) });
   if (m === "POST" && path === "/api/tours") {
     const b = await req.json().catch(() => ({})), t = new Date().toISOString(), nid = crypto.randomUUID();
     await env.DB.prepare("INSERT INTO st_tours (id, title, spots, created_by, created_at, updated_by, updated_at) VALUES (?, ?, '[]', ?, ?, ?, ?)").bind(nid, s(b.title, 120) || "Tur baru", me.u, t, me.u, t).run();
@@ -134,14 +149,14 @@ async function api(req, env, u, me) {
   if (m === "PUT") {
     const b = await req.json().catch(() => ({})), ttl = s(b.title, 120);
     if (!ttl) return json({ error: "Isi judul tur." }, 400);
-    const spots = JSON.stringify(cleanSpots(b.spots)), t = new Date().toISOString();
+    const spots = JSON.stringify(cleanSpots(b.spots)), t = new Date().toISOString(), cat = s(b.cat, 60), shown = b.pub ? 1 : 0;
     let r;
     if (b.image != null) {
       const img = String(b.image), iw = Math.round(Number(b.iw)), ih = Math.round(Number(b.ih));
       if (!IMG_RE.test(img) || !(iw > 0 && ih > 0 && iw <= 4000 && ih <= 8000)) return json({ error: "Screenshot tidak terbaca. Pilih file gambar (PNG, JPG, atau WebP)." }, 400);
       if (img.length > MAX_IMAGE) return json({ error: "Screenshot terlalu besar. Pakai gambar yang lebih kecil." }, 413);
-      r = await env.DB.prepare("UPDATE st_tours SET title=?, spots=?, image=?, iw=?, ih=?, updated_by=?, updated_at=? WHERE id=?").bind(ttl, spots, img, iw, ih, me.u, t, id).run();
-    } else r = await env.DB.prepare("UPDATE st_tours SET title=?, spots=?, updated_by=?, updated_at=? WHERE id=?").bind(ttl, spots, me.u, t, id).run();
+      r = await env.DB.prepare("UPDATE st_tours SET title=?, cat=?, pub=?, spots=?, image=?, iw=?, ih=?, updated_by=?, updated_at=? WHERE id=?").bind(ttl, cat, shown, spots, img, iw, ih, me.u, t, id).run();
+    } else r = await env.DB.prepare("UPDATE st_tours SET title=?, cat=?, pub=?, spots=?, updated_by=?, updated_at=? WHERE id=?").bind(ttl, cat, shown, spots, me.u, t, id).run();
     return r.meta && r.meta.changes === 0 ? json({ error: "Tur tidak ditemukan." }, 404) : json({ ok: true, updated_at: t });
   }
   return json({ error: "Tidak ditemukan" }, 404);
@@ -149,6 +164,11 @@ async function api(req, env, u, me) {
 
 const notFound = () => new Response("Tur tidak ditemukan.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
 async function publicRoute(req, env, u) {
+  // kolom cat / pub bisa belum ada kalau editor belum pernah dibuka setelah pembaruan
+  if (u.pathname === "/menu" || u.pathname === "/menu/") {
+    await ensure(env);
+    return new Response(await home(env), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60", "x-robots-tag": "noindex" } });
+  }
   const [, kind, id] = u.pathname.match(/^\/(v|img)\/([0-9a-f-]{36})$/) || [];
   if (!kind) return null;
   if (kind === "img") {

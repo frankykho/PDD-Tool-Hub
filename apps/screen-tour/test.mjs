@@ -94,6 +94,23 @@ assert.match(im.headers.get("cache-control"), /immutable/);
 assert.equal((await call("GET", "/v/00000000-0000-0000-0000-000000000000", null, null)).status, 404);
 assert.equal((await call("GET", "/img/00000000-0000-0000-0000-000000000000", null, null)).status, 404);
 
+// halaman Kenali Menu (satu link): hanya tur bertanda tampil, punya screenshot, dan punya menu
+const homeTours = async () => { const h = await (await call("GET", "/menu", null, null)).text(); return JSON.parse(h.match(/window\.HOME=(.*?);<\/script>/)[1]).tours; };
+assert.deepEqual(await homeTours(), [], "draf tidak tampil");
+await call("PUT", `/api/tours/${id}`, { title: "Home", cat: "Beranda", pub: true, spots }, "editor");
+const { id: id2 } = await (await call("POST", "/api/tours", { title: "Kosong" }, "editor")).json();
+await call("PUT", `/api/tours/${id2}`, { title: "Kosong", pub: true, spots }, "editor");   // tanpa screenshot
+let ht = await homeTours();
+assert.deepEqual(ht.map((t) => [t.title, t.cat, t.menus]), [["Home", "Beranda", ["Top Up", "</script><b>"]]]);
+assert.ok(!("spots" in ht[0]) && !("image" in ht[0]), "halaman Kenali Menu hanya membawa nama menu");
+assert.deepEqual((await (await call("GET", "/api/tours", null, "editor")).json()).tours.map((t) => [t.title, t.pub, t.cat]).sort(), [["Home", true, "Beranda"], ["Kosong", true, ""]]);
+await call("PUT", `/api/tours/${id}`, { title: "Home", cat: "Beranda", spots }, "editor");
+assert.deepEqual(await homeTours(), [], "tanda tampil dilepas -> hilang dari halaman Kenali Menu");
+// tabel lama tanpa kolom cat / pub ikut dimigrasi
+const old = d1(); old.db.exec("CREATE TABLE st_tours (id TEXT PRIMARY KEY, title TEXT NOT NULL, image TEXT, iw INTEGER, ih INTEGER, spots TEXT, created_by TEXT, created_at TEXT, updated_by TEXT, updated_at TEXT)");
+await stMigrate({ DB: old }); await stMigrate({ DB: old });
+assert.ok(old.db.prepare("SELECT cat, pub FROM st_tours").all());
+
 // hapus
 assert.equal((await call("DELETE", `/api/tours/${id}`, null, "editor")).status, 200);
 assert.equal((await call("DELETE", `/api/tours/${id}`, null, "editor")).status, 404);
