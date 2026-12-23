@@ -38,6 +38,8 @@ assert.equal(r.headers.get("content-security-policy"), `frame-ancestors 'self' $
 const html = await r.text();
 assert.ok(html.includes(`location.replace("${HUB}/#coal")`), "dibuka langsung -> ke tab di hub");
 assert.ok(html.includes("toolhub-theme"), "tema ikut hub");
+assert.ok(html.includes('<style id="hub-look">') && html.indexOf('id="hub-look"') > html.lastIndexOf("<style>"), "gaya Tool Hub dipasang paling akhir");
+assert.ok(!html.includes("fonts.googleapis"), "font sama dengan tool lain (Inter), tanpa font eksternal");
 // data halaman tetap utuh dan bisa dibaca
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 const DATA = new Function(scripts.find((s) => s.startsWith("const DATA=")) + ";return DATA")();
