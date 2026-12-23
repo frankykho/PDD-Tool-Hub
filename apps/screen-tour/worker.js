@@ -107,7 +107,7 @@ function page(env, me) {
   return PAGE.replace("<title>Tur Layar</title>", () => head);
 }
 function view(env, t) {
-  const head = `<title>${esc(t.title)}</title>${profileScript(env)}${themeHead("", EN)}<script>window.TOUR=${inline(pub(t))};</script>`;
+  const head = `<title>${esc(t.title.replace(/\*\*(.+?)\*\*/g, "$1").replace(/\*(.+?)\*/g, "$1"))}</title>${profileScript(env)}${themeHead("", EN)}<script>window.TOUR=${inline(pub(t))};</script>`;
   return VIEW.replace("<title>Tur Layar</title>", () => head);
 }
 

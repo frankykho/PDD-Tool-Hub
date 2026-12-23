@@ -85,6 +85,8 @@ assert.equal(v.status, 200);
 const html = await v.text();
 assert.match(html, /window\.TOUR=/);
 assert.ok(!html.includes("</script><b>"), "isi tur tidak bisa menutup <script>");
+await call("PUT", `/api/tours/${id}`, { title: "**Home** *baru*", spots }, "editor");
+assert.match(await (await call("GET", `/v/${id}`, null, null)).text(), /<title>Home baru<\/title>/, "judul tab tanpa tanda ** / *");
 const im = await call("GET", tour.img, null, null);
 assert.equal(im.headers.get("content-type"), "image/png");
 assert.deepEqual(Buffer.from(await im.arrayBuffer()), png);

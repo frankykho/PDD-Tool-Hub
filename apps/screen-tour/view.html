@@ -14,7 +14,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .app{max-width:520px;margin:0 auto;min-height:100vh;background:var(--card);padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 .top{position:sticky;top:0;z-index:30;display:flex;align-items:flex-end;gap:12px;padding:12px 16px 10px;background:var(--card);border-bottom:1px solid var(--line)}
 .top .k{font-size:11px;letter-spacing:.08em;color:var(--t2);font-weight:600}
-.top h1{margin:0;font-size:19px;line-height:1.25;font-weight:800}
+.top h1{margin:0;font-size:19px;line-height:1.25;font-weight:600}
+/* judul & nama menu tidak terlalu tebal supaya **tebal** dari editor terlihat bedanya */
+.top h1 b,.card h2 b{font-weight:800}
 .sp{flex:1}
 .link{border:0;background:none;padding:6px 0;color:var(--t);display:inline-flex;align-items:center;gap:6px;font-weight:500;white-space:nowrap}
 .stage{position:relative;overflow:visible}
@@ -27,7 +29,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .card{position:absolute;z-index:14;left:3%;right:3%;background:#f1f3f2;color:var(--t);border-radius:14px;padding:14px 16px 12px;box-shadow:0 8px 28px rgba(0,0,0,.25)}
 .card .hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--g);font-weight:600}
 .pill{background:var(--g2);color:var(--g);border-radius:999px;padding:1px 9px;font-weight:700}
-.card h2{margin:8px 0 6px;font-size:20px;font-weight:800}
+.card h2{margin:8px 0 6px;font-size:20px;font-weight:600}
 .card p{margin:0 0 8px;color:#3b4a41;white-space:pre-wrap}
 .card a.go{display:flex;align-items:center;justify-content:space-between;margin-top:6px;padding-top:10px;border-top:1px solid var(--line);color:var(--t);text-decoration:none;font-weight:500}
 .card a.go::after{content:"›";color:var(--g);font-size:22px;line-height:1}
@@ -70,14 +72,17 @@ const D = window.TOUR, P = D.spots, $ = (id) => document.getElementById(id);
 const T = (s, v) => { s = window.hubT ? window.hubT(s) : s; return v ? s.replace("{x}", v) : s; };
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const pct = (v) => (v * 100).toFixed(3) + "%";
+// **tebal** dan *miring*; plain = tanpa tanda, untuk atribut (alt, aria-label)
+const fmt = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*(.+?)\*/g, "<i>$1</i>");
+const plain = (s) => String(s ?? "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/\*(.+?)\*/g, "$1");
 let cur = 0;
-$("ttl").textContent = D.title;
+$("ttl").innerHTML = fmt(D.title);
 
 const st = $("stage");
 if (!D.img) st.innerHTML = `<p class="empty">${esc(T("Screenshot belum diunggah."))}</p>`;
 else {
-  st.innerHTML = `<img src="${esc(D.img)}" alt="${esc(D.title)}" width="${D.iw}" height="${D.ih}">`
-    + P.map((p, i) => `<button class="spot" type="button" data-i="${i}" style="left:${pct(p.x)};top:${pct(p.y)};width:${pct(p.w)};height:${pct(p.h)}" aria-label="${esc((i + 1) + ". " + (p.name || ""))}"></button>`).join("")
+  st.innerHTML = `<img src="${esc(D.img)}" alt="${esc(plain(D.title))}" width="${D.iw}" height="${D.ih}">`
+    + P.map((p, i) => `<button class="spot" type="button" data-i="${i}" style="left:${pct(p.x)};top:${pct(p.y)};width:${pct(p.w)};height:${pct(p.h)}" aria-label="${esc((i + 1) + ". " + plain(p.name))}"></button>`).join("")
     + (P.length ? `<div class="hl" id="hl"></div><div class="card" id="card" role="status" aria-live="polite"></div>` : `<p class="empty">${esc(T("Belum ada menu di tur ini."))}</p>`);
   // ketuk menu lain = pindah ke penjelasannya; ketuk menu yang sedang disorot = buka panduannya (kalau ada link)
   st.querySelectorAll(".spot").forEach((b) => (b.onclick = () => { const i = +b.dataset.i; if (i === cur && P[i].url && $("hl").style.left) open(P[i].url, "_blank", "noopener"); else go(i); }));
@@ -94,8 +99,8 @@ function go(i) {
   const below = p.y + p.h / 2 < 0.5;
   card.style.top = below ? `calc(${pct(p.y + p.h)} + 10px)` : "";
   card.style.bottom = below ? "" : `calc(${pct(1 - p.y)} + 10px)`;
-  card.innerHTML = `<div class="hd"><span class="pill">${cur + 1}/${P.length}</span>${p.url ? `<span>${esc(T("Ketuk {x} untuk melihat panduannya", p.name))}</span>` : ""}</div>`
-    + `<h2 translate="no">${esc(p.name)}</h2>${p.desc ? `<p translate="no">${esc(p.desc)}</p>` : ""}`
+  card.innerHTML = `<div class="hd"><span class="pill">${cur + 1}/${P.length}</span>${p.url ? `<span>${fmt(T("Ketuk {x} untuk melihat panduannya", p.name))}</span>` : ""}</div>`
+    + `<h2 translate="no">${fmt(p.name)}</h2>${p.desc ? `<p translate="no">${fmt(p.desc)}</p>` : ""}`
     + (p.goal ? `<p><b>${esc(T("Tujuan:"))}</b> <span translate="no">${esc(p.goal)}</span></p>` : "")
     + (p.url ? `<a class="go" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(T("Buka panduannya"))}</a>` : "");
   $("prev").disabled = cur === 0;
@@ -108,7 +113,7 @@ $("prev").onclick = () => go(cur - 1);
 $("next").onclick = () => go(cur + 1);
 addEventListener("keydown", (e) => { if (!P.length || $("dlg").open) return; if (e.key === "ArrowRight") go(cur + 1); if (e.key === "ArrowLeft" && cur) go(cur - 1); });
 $("menu").onclick = () => {
-  $("list").innerHTML = P.map((p, i) => `<li><button type="button" data-i="${i}" aria-current="${i === cur}"><span class="n">${i + 1}</span><span translate="no">${esc(p.name)}</span></button></li>`).join("");
+  $("list").innerHTML = P.map((p, i) => `<li><button type="button" data-i="${i}" aria-current="${i === cur}"><span class="n">${i + 1}</span><span translate="no">${fmt(p.name)}</span></button></li>`).join("");
   $("list").querySelectorAll("button").forEach((b) => (b.onclick = () => { $("dlg").close(); go(+b.dataset.i); }));
   $("dlg").showModal();
 };
