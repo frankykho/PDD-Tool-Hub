@@ -14,7 +14,7 @@ export default {
   "Judul tur": "Tour title", "mis. Halaman Home": "e.g. Home screen",
   "Belum disimpan": "Not saved", "Simpan": "Save",
   "Pilih screenshot": "Choose screenshot", "Pratinjau": "Preview", "Salin link": "Copy link", "Hapus tur": "Delete tour",
-  "Tarik kotak di atas menu untuk menambah. Klik kotak untuk memilihnya. Kotak tidak boleh saling menumpuk. Urutan nomor = urutan tombol Lanjut.": "Drag a box over a menu to add it. Click a box to select it. Boxes may not overlap. The numbers set the order of the Next button.",
+  "Tarik kotak di atas menu untuk menambah. Klik kotak untuk memilihnya. Kotak boleh bertumpuk; nasabah tetap melihatnya satu per satu. Urutan nomor = urutan tombol Lanjut.": "Drag a box over a menu to add it. Click a box to select it. Boxes may overlap; clients still see them one at a time. The numbers set the order of the Next button.",
   "Nama menu": "Menu name", "mis. Top Up": "e.g. Top Up",
   "Penjelasan": "Description", "mis. Menambah dana ke akun Anda untuk berinvestasi.": "e.g. Add funds to your account to invest.",
   "Tujuan": "Purpose", "mis. Isi dana akun dalam beberapa ketukan.": "e.g. Fund your account in a few taps.",
@@ -37,7 +37,6 @@ export default {
   "Tebal": "Bold", "Miring": "Italic", "teks": "text",
   "Tebal: **teks** · miring: *teks* (pilih teks lalu klik B / I, atau Ctrl+B / Ctrl+I).": "Bold: **text** · italic: *text* (select text, then click B / I, or Ctrl+B / Ctrl+I).",
   "Seret menu (⠿) untuk mengubah urutan.": "Drag a menu (⠿) to change the order.",
-  "Kotak menumpuk dengan Menu {x}. Tarik di area yang kosong.": "The box overlaps Menu {x}. Drag in an empty area.",
   // halaman nasabah
   "PANDUAN": "GUIDE", "Pilih menu": "Choose menu", "Tutup": "Close",
   "Kembali": "Back", "Lanjut": "Next", "Ulangi": "Start over",

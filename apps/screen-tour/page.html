@@ -47,7 +47,7 @@ textarea{min-height:76px;resize:vertical}
 .box b{position:absolute;left:0;top:0;background:#f59e0b;color:#111;font-size:11px;padding:0 5px;border-radius:3px 0 5px 0;line-height:16px}
 .box.on{border-color:var(--g);background:rgba(31,122,77,.18);box-shadow:0 0 0 2px #fff}
 .box.on b{background:var(--g);color:#fff}
-.box.draft{border-style:dashed;pointer-events:none}
+.box.draft{border-style:dashed;pointer-events:none;z-index:1000}
 .empty{padding:40px 16px;text-align:center;color:var(--t2);cursor:default}
 .spots{display:grid;gap:4px;margin:0;padding:0;list-style:none}
 .spots button{width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 10px;cursor:pointer;display:flex;gap:8px}
@@ -93,7 +93,7 @@ textarea{min-height:76px;resize:vertical}
       <div class="ed">
         <div>
           <div class="stage" id="stage"></div>
-          <p class="muted small">Tarik kotak di atas menu untuk menambah. Klik kotak untuk memilihnya. Kotak tidak boleh saling menumpuk. Urutan nomor = urutan tombol Lanjut.</p>
+          <p class="muted small">Tarik kotak di atas menu untuk menambah. Klik kotak untuk memilihnya. Kotak boleh bertumpuk; nasabah tetap melihatnya satu per satu. Urutan nomor = urutan tombol Lanjut.</p>
         </div>
         <div>
           <div id="spotForm" hidden>
@@ -173,7 +173,9 @@ function drawStage() {
   if (!src) { st.innerHTML = `<div class="empty">${esc(T("Pilih screenshot dulu, lalu tarik kotak di atas tiap menu."))}</div>`; return; }
   if (!st.querySelector("img") || st.querySelector("img").getAttribute("src") !== src) st.innerHTML = `<img src="${esc(src)}" alt="">`;
   st.querySelectorAll(".box").forEach((b) => b.remove());
-  tour.spots.forEach((p, i) => st.insertAdjacentHTML("beforeend", `<div class="box${i === sel ? " on" : ""}" data-i="${i}" style="left:${pct(p.x)};top:${pct(p.y)};width:${pct(p.w)};height:${pct(p.h)}"><b>${i + 1}</b></div>`));
+  // kotak lebih kecil di atas (bisa diklik walau di dalam kotak besar); kotak terpilih paling atas
+  const S = tour.spots, Z = {}; S.map((p, i) => i).sort((a, b) => S[b].w * S[b].h - S[a].w * S[a].h).forEach((i, k) => (Z[i] = i === sel ? 999 : 1 + k));
+  tour.spots.forEach((p, i) => st.insertAdjacentHTML("beforeend", `<div class="box${i === sel ? " on" : ""}" data-i="${i}" style="z-index:${Z[i]};left:${pct(p.x)};top:${pct(p.y)};width:${pct(p.w)};height:${pct(p.h)}"><b>${i + 1}</b></div>`));
 }
 function drawSpots() {
   $("count").textContent = tour.spots.length ? "(" + tour.spots.length + ")" : "";
@@ -227,14 +229,13 @@ $("down").onclick = () => move(1);
 $("redraw").onclick = () => { redraw = !redraw; drawSpots(); };
 $("delSpot").onclick = () => { tour.spots.splice(sel, 1); sel = Math.min(sel, tour.spots.length - 1); setDirty(true); drawStage(); drawSpots(); };
 
-// tarik di gambar = kotak baru (atau kotak pengganti saat "Gambar ulang"); klik kotak = pilih
+// tarik di gambar = kotak baru (atau kotak pengganti saat "Gambar ulang"), juga bila mulai di dalam kotak lain; klik kotak = pilih
 let drag = null;
 const at = (e) => { const r = $("stage").getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) }; };
 $("stage").onpointerdown = (e) => {
   if (!imgSrc() || e.button > 0) return;
   const b = e.target.closest(".box");
-  if (b && !redraw) { select(+b.dataset.i); return; }
-  drag = { a: at(e), el: document.createElement("div") }; drag.el.className = "box draft"; $("stage").append(drag.el);
+  drag = { a: at(e), el: document.createElement("div"), box: b && !redraw ? +b.dataset.i : -1 }; drag.el.className = "box draft"; $("stage").append(drag.el);
   $("stage").setPointerCapture(e.pointerId);
 };
 $("stage").onpointermove = (e) => {
@@ -244,11 +245,8 @@ $("stage").onpointermove = (e) => {
 };
 $("stage").onpointerup = () => {
   if (!drag) return;
-  const r = drag.r; drag.el.remove(); drag = null;
-  if (!r || r.w < 0.01 || r.h < 0.005) return;   // klik tanpa tarik
-  const E = 1e-4;   // bersentuhan tepi = boleh
-  const hit = tour.spots.findIndex((p, i) => !(redraw && i === sel) && r.x < p.x + p.w - E && p.x < r.x + r.w - E && r.y < p.y + p.h - E && p.y < r.y + r.h - E);
-  if (hit >= 0) { flash(T("Kotak menumpuk dengan Menu {x}. Tarik di area yang kosong.", hit + 1), true); return; }
+  const r = drag.r, box = drag.box; drag.el.remove(); drag = null;
+  if (!r || r.w < 0.01 || r.h < 0.005) { if (box >= 0) select(box); return; }   // klik tanpa tarik
   if (redraw && tour.spots[sel]) Object.assign(tour.spots[sel], r);
   else {
     if (tour.spots.length >= C.MAX_SPOTS) { flash(T("Maksimal {x} menu per tur.", C.MAX_SPOTS), true); return; }
