@@ -45,7 +45,7 @@ export default {
   "KENALI MENU": "KNOW THE MENU", "Pilih menu": "Choose menu", "Tutup": "Close",
   "Kembali": "Back", "Lanjut": "Next", "Ulangi": "Start over",
   "Ketuk {x} untuk melihat panduannya": "Tap {x} to see its guide",
-  "Tujuan:": "Purpose:", "Buka panduannya": "Open the guide",
+  "Tutup penjelasan": "Close explanation", "Tujuan:": "Purpose:", "Buka panduannya": "Open the guide",
   // halaman awal (/menu)
   "Kenali Menu Aplikasi": "Know the App Menu", "Kenali Menu {x}": "Know the {x} Menu", "Kenali Menu": "Know the Menu", "Semua tur": "All tours",
   "Pilih layar aplikasi, lalu ketuk menu yang ingin kamu ketahui.": "Choose an app screen, then tap the menu you want to learn about.",
