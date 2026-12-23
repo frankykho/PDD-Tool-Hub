@@ -47,6 +47,7 @@ export const APPS = [
   { id: "feature", dir: "apps/feature-intel" },
   { id: "product", dir: "apps/product-tracker" },
   { id: "tour", dir: "apps/screen-tour" },
+  { id: "coal", dir: "apps/coal-data" },
   // setelah storydata: memakainya lewat service binding
   { id: "recap", dir: "apps/market-recap" },
   // membaca database Market Recap (recap-db) untuk ringkasan pasar
