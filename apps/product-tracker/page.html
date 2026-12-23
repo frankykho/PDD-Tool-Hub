@@ -46,6 +46,7 @@ dialog{border:1px solid var(--line);border-radius:var(--r);background:var(--card
 dialog::backdrop{background:rgba(0,0,0,.35)}
 dialog form{display:grid;gap:12px}
 #print{display:none}
+@page{size:A4 landscape;margin:12mm}
 @media print{
   body{background:#fff;color:#111}
   .wrap,dialog{display:none!important}
@@ -56,7 +57,6 @@ dialog form{display:grid;gap:12px}
   #print th{color:#333;background:#eef5f0;white-space:normal}
   #print td,#print th{border:1px solid #ccd8d0;padding:5px 6px}
   #print .logo{height:13mm}
-  @page{size:A4 landscape;margin:12mm}
 }
 @media (max-width:600px){.bar h1{font-size:18px}.card{padding:12px}}
 </style>
