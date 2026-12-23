@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tur Layar</title>
+<style>
+:root{
+  --bg:#edf3ef;--card:#fff;--line:#dfe8e2;--t:#17251d;--t2:#5b6d62;--g:#1f7a4d;--g2:#e3f2e9;--bad:#b42318;
+  --r:12px;--font:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light
+}
+:root[data-theme="dark"]{
+  --bg:#0f1512;--card:#17201b;--line:#29352e;--t:#e8efe9;--t2:#a3b0a8;--g:#4fc285;--g2:#1d3327;--bad:#ef6b5e;color-scheme:dark
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--t);font:14px/1.5 var(--font)}
+button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.wrap{max-width:1280px;margin:0 auto;padding:18px 16px 60px;display:grid;gap:16px}
+.bar,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bar h1{font-size:20px;margin:0 8px 0 0;font-weight:800;letter-spacing:-.2px}
+h2{font-size:16px;margin:0 0 10px;font-weight:800}
+.sp{flex:1}
+.muted{color:var(--t2)}
+.small{font-size:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px;cursor:pointer;font-weight:600;white-space:nowrap;color:var(--t);display:inline-flex;align-items:center;gap:6px;min-height:40px}
+.btn.pri{background:var(--g);border-color:var(--g);color:#fff}
+.btn.bad{color:var(--bad)}
+.btn.sm{min-height:32px;padding:4px 10px}
+.btn:disabled{opacity:.55;cursor:default}
+label{display:grid;gap:4px;font-weight:600;font-size:13px}
+input,textarea{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;min-height:40px;width:100%}
+textarea{min-height:76px;resize:vertical}
+.msg{padding:10px 12px;border-radius:10px;background:var(--g2)}
+.msg.err{background:#fde8e6;color:var(--bad)}
+:root[data-theme="dark"] .msg.err{background:#3a1d1a}
+.main{display:grid;gap:16px;grid-template-columns:260px minmax(0,1fr)}
+.tours{display:grid;gap:6px;align-content:start}
+.tours button{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;cursor:pointer;display:grid;gap:2px}
+.tours button[aria-current="true"]{border-color:var(--g);background:var(--g2)}
+.ed{display:grid;gap:14px;grid-template-columns:minmax(0,420px) minmax(0,1fr);align-items:start}
+.stage{position:relative;user-select:none;-webkit-user-select:none;touch-action:none;cursor:crosshair;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#f6f8f7}
+.stage img{display:block;width:100%;height:auto;pointer-events:none}
+.box{position:absolute;border:2px solid #f59e0b;background:rgba(245,158,11,.12);border-radius:6px;cursor:pointer}
+.box b{position:absolute;left:-2px;top:-2px;transform:translateY(-100%);background:#f59e0b;color:#111;font-size:11px;padding:0 5px;border-radius:5px 5px 0 0;line-height:16px}
+.box.on{border-color:var(--g);background:rgba(31,122,77,.18);box-shadow:0 0 0 2px #fff}
+.box.on b{background:var(--g);color:#fff}
+.box.draft{border-style:dashed;pointer-events:none}
+.empty{padding:40px 16px;text-align:center;color:var(--t2);cursor:default}
+.spots{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.spots button{width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 10px;cursor:pointer;display:flex;gap:8px}
+.spots button[aria-current="true"]{border-color:var(--g);background:var(--g2);font-weight:700}
+.spots .n{color:var(--t2);min-width:22px}
+.dirty{color:#b45309;font-weight:700}
+@media (max-width:980px){.main,.ed{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <h1>Tur Layar</h1>
+    <span class="muted small" id="who" translate="no"></span>
+    <span class="sp"></span>
+    <button class="btn pri" id="add" type="button">+ Tur baru</button>
+  </div>
+  <div id="flash" role="status" aria-live="polite"></div>
+  <div class="main">
+    <div class="tours" id="tours"></div>
+    <div class="card" id="editor" hidden>
+      <div class="row" style="margin-bottom:12px">
+        <label style="flex:1;min-width:220px">Judul tur<input id="title" maxlength="120" placeholder="mis. Halaman Home"></label>
+        <span class="dirty small" id="dirty" hidden>Belum disimpan</span>
+        <button class="btn pri" id="save" type="button">Simpan</button>
+      </div>
+      <div class="row" style="margin-bottom:12px">
+        <label class="btn" style="display:inline-flex">Pilih screenshot<input id="file" type="file" accept="image/png,image/jpeg,image/webp" hidden></label>
+        <button class="btn" id="view" type="button">Pratinjau</button>
+        <button class="btn" id="copy" type="button">Salin link</button>
+        <span class="sp"></span>
+        <button class="btn bad" id="delTour" type="button">Hapus tur</button>
+      </div>
+      <div class="ed">
+        <div>
+          <div class="stage" id="stage"></div>
+          <p class="muted small">Tarik kotak di atas menu untuk menambah. Klik kotak untuk memilihnya. Urutan nomor = urutan tombol Lanjut.</p>
+        </div>
+        <div>
+          <div id="spotForm" hidden>
+            <h2 id="spotH"></h2>
+            <div style="display:grid;gap:10px">
+              <label>Nama menu<input id="sName" maxlength="80" placeholder="mis. Top Up"></label>
+              <label>Penjelasan<textarea id="sDesc" maxlength="600" placeholder="mis. Menambah dana ke akun Anda untuk berinvestasi."></textarea></label>
+              <label>Tujuan<input id="sGoal" maxlength="300" placeholder="mis. Isi dana akun dalam beberapa ketukan."></label>
+              <label>Link panduan (opsional)<input id="sUrl" type="url" maxlength="500" placeholder="https://… (mis. link tutorial Top Up)"></label>
+              <div class="row">
+                <button class="btn sm" id="up" type="button" aria-label="Naikkan urutan">↑</button>
+                <button class="btn sm" id="down" type="button" aria-label="Turunkan urutan">↓</button>
+                <button class="btn sm" id="redraw" type="button">Gambar ulang kotak</button>
+                <span class="sp"></span>
+                <button class="btn sm bad" id="delSpot" type="button">Hapus kotak</button>
+              </div>
+            </div>
+          </div>
+          <p class="muted" id="noSpot">Belum ada kotak dipilih.</p>
+          <h2 style="margin-top:16px">Daftar menu <span class="muted small" id="count"></span></h2>
+          <ol class="spots" id="spots"></ol>
+        </div>
+      </div>
+    </div>
+    <div class="card muted" id="none">Pilih tur di kiri, atau klik + Tur baru.</div>
+  </div>
+</div>
+
+<script>
+const C = window.ST, me = C.me, $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const T = (s, v) => { s = window.hubT ? window.hubT(s) : s; return v != null ? s.replace("{x}", v) : s; };
+const pct = (v) => (v * 100).toFixed(3) + "%";
+async function api(method, path, body) {
+  const r = await fetch(path, body !== undefined ? { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : { method, cache: "no-store" });
+  const j = await r.json().catch(() => ({ error: "Respons tidak terbaca (HTTP " + r.status + ")" }));
+  if (!r.ok) throw new Error(j.error || "Gagal (HTTP " + r.status + ")");
+  return j;
+}
+function flash(text, err) {
+  $("flash").innerHTML = text ? `<div class="msg${err ? " err" : ""}">${esc(text)}</div>` : "";
+  if (text && !err) setTimeout(() => { if ($("flash").textContent === text) flash(""); }, 4000);
+}
+const busy = async (btn, fn) => { btn.disabled = true; try { await fn(); } catch (e) { flash(e.message, true); } finally { btn.disabled = false; } };
+$("who").textContent = me.name + " · " + T(me.role === "admin" ? "Admin" : "Editor");
+
+let TOURS = [], tour = null, sel = -1, newImg = null, dirty = false, redraw = false;
+const setDirty = (v) => { dirty = v; $("dirty").hidden = !v; };
+addEventListener("beforeunload", (e) => { if (dirty) e.preventDefault(); });
+const leave = () => !dirty || confirm(T("Perubahan belum disimpan. Tinggalkan?"));
+
+/* ---------- daftar tur ---------- */
+async function loadList(pick) {
+  TOURS = (await api("GET", "/api/tours")).tours;
+  $("tours").innerHTML = TOURS.length ? TOURS.map((t) => `<button type="button" data-id="${t.id}" aria-current="${!!tour && tour.id === t.id}"><b translate="no">${esc(t.title)}</b><span class="muted small">${esc(T("{x} menu", t.n))}${t.has_img ? "" : " · " + esc(T("tanpa screenshot"))}</span></button>`).join("")
+    : `<p class="muted">${esc(T("Belum ada tur."))}</p>`;
+  $("tours").querySelectorAll("button").forEach((b) => (b.onclick = () => { if (leave()) openTour(b.dataset.id); }));
+  if (pick) await openTour(pick);
+}
+async function openTour(id) {
+  tour = (await api("GET", "/api/tours/" + id)).tour; sel = tour.spots.length ? 0 : -1; newImg = null; redraw = false; setDirty(false);
+  $("title").value = tour.title;
+  $("editor").hidden = false; $("none").hidden = true;
+  $("tours").querySelectorAll("button").forEach((b) => b.setAttribute("aria-current", b.dataset.id === id));
+  drawStage(); drawSpots();
+}
+$("add").onclick = () => { if (!leave()) return; busy($("add"), async () => { const { id } = await api("POST", "/api/tours", { title: T("Tur baru") }); await loadList(id); $("title").select(); }); };
+
+/* ---------- screenshot & kotak ---------- */
+const imgSrc = () => (newImg ? newImg.data : tour.img);
+function drawStage() {
+  const st = $("stage"), src = imgSrc();
+  if (!src) { st.innerHTML = `<div class="empty">${esc(T("Pilih screenshot dulu, lalu tarik kotak di atas tiap menu."))}</div>`; return; }
+  if (!st.querySelector("img") || st.querySelector("img").getAttribute("src") !== src) st.innerHTML = `<img src="${esc(src)}" alt="">`;
+  st.querySelectorAll(".box").forEach((b) => b.remove());
+  tour.spots.forEach((p, i) => st.insertAdjacentHTML("beforeend", `<div class="box${i === sel ? " on" : ""}" data-i="${i}" style="left:${pct(p.x)};top:${pct(p.y)};width:${pct(p.w)};height:${pct(p.h)}"><b>${i + 1}</b></div>`));
+}
+function drawSpots() {
+  $("count").textContent = tour.spots.length ? "(" + tour.spots.length + ")" : "";
+  $("spots").innerHTML = tour.spots.map((p, i) => `<li><button type="button" data-i="${i}" aria-current="${i === sel}"><span class="n">${i + 1}</span><span translate="no">${esc(p.name || T("(tanpa nama)"))}</span></button></li>`).join("");
+  $("spots").querySelectorAll("button").forEach((b) => (b.onclick = () => select(+b.dataset.i)));
+  const p = tour.spots[sel];
+  $("spotForm").hidden = !p; $("noSpot").hidden = !!p;
+  if (!p) return;
+  $("spotH").textContent = T("Menu {x}", sel + 1);
+  $("sName").value = p.name; $("sDesc").value = p.desc; $("sGoal").value = p.goal; $("sUrl").value = p.url;
+  $("up").disabled = sel === 0; $("down").disabled = sel === tour.spots.length - 1;
+  $("redraw").textContent = T(redraw ? "Tarik kotak baru di gambar…" : "Gambar ulang kotak");
+}
+function select(i) { sel = i; redraw = false; drawStage(); drawSpots(); }
+const field = { sName: "name", sDesc: "desc", sGoal: "goal", sUrl: "url" };
+for (const [id, k] of Object.entries(field)) $(id).oninput = () => {
+  tour.spots[sel][k] = $(id).value; setDirty(true);
+  if (k === "name") { const b = $("spots").querySelector(`[data-i="${sel}"] span:last-child`); if (b) b.textContent = $(id).value || T("(tanpa nama)"); }
+};
+$("title").oninput = () => setDirty(true);
+const move = (d) => { const a = tour.spots, j = sel + d; [a[sel], a[j]] = [a[j], a[sel]]; sel = j; setDirty(true); drawStage(); drawSpots(); };
+$("up").onclick = () => move(-1);
+$("down").onclick = () => move(1);
+$("redraw").onclick = () => { redraw = !redraw; drawSpots(); };
+$("delSpot").onclick = () => { tour.spots.splice(sel, 1); sel = Math.min(sel, tour.spots.length - 1); setDirty(true); drawStage(); drawSpots(); };
+
+// tarik di gambar = kotak baru (atau kotak pengganti saat "Gambar ulang"); klik kotak = pilih
+let drag = null;
+const at = (e) => { const r = $("stage").getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) }; };
+$("stage").onpointerdown = (e) => {
+  if (!imgSrc() || e.button > 0) return;
+  const b = e.target.closest(".box");
+  if (b && !redraw) { select(+b.dataset.i); return; }
+  drag = { a: at(e), el: document.createElement("div") }; drag.el.className = "box draft"; $("stage").append(drag.el);
+  $("stage").setPointerCapture(e.pointerId);
+};
+$("stage").onpointermove = (e) => {
+  if (!drag) return;
+  const b = at(e), r = { x: Math.min(drag.a.x, b.x), y: Math.min(drag.a.y, b.y), w: Math.abs(b.x - drag.a.x), h: Math.abs(b.y - drag.a.y) };
+  drag.r = r; Object.assign(drag.el.style, { left: pct(r.x), top: pct(r.y), width: pct(r.w), height: pct(r.h) });
+};
+$("stage").onpointerup = () => {
+  if (!drag) return;
+  const r = drag.r; drag.el.remove(); drag = null;
+  if (!r || r.w < 0.01 || r.h < 0.005) return;   // klik tanpa tarik
+  if (redraw && tour.spots[sel]) Object.assign(tour.spots[sel], r);
+  else {
+    if (tour.spots.length >= C.MAX_SPOTS) { flash(T("Maksimal {x} menu per tur.", C.MAX_SPOTS), true); return; }
+    tour.spots.push({ ...r, name: "", desc: "", goal: "", url: "" }); sel = tour.spots.length - 1;
+  }
+  redraw = false; setDirty(true); drawStage(); drawSpots(); $("sName").focus();
+};
+
+// screenshot dikecilkan di browser (lebar maks. 1080 px, WebP / JPEG) supaya muat di database
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(T("File ini bukan gambar yang bisa dibaca."))); i.src = url; });
+    const k = Math.min(1, 1080 / im.naturalWidth, 4000 / im.naturalHeight), w = Math.round(im.naturalWidth * k), h = Math.round(im.naturalHeight * k);
+    const cv = document.createElement("canvas"); cv.width = w; cv.height = h; cv.getContext("2d").drawImage(im, 0, 0, w, h);
+    for (const q of [0.85, 0.7, 0.55, 0.4]) {
+      let d = cv.toDataURL("image/webp", q);
+      if (!d.startsWith("data:image/webp")) d = cv.toDataURL("image/jpeg", q);   // Safari lama tidak bisa membuat WebP
+      if (d.length <= C.MAX_IMAGE) return { data: d, w, h };
+    }
+    throw new Error(T("Screenshot terlalu besar. Pakai gambar yang lebih kecil."));
+  } finally { URL.revokeObjectURL(url); }
+}
+$("file").onchange = () => {
+  const f = $("file").files[0]; $("file").value = "";
+  if (!f) return;
+  if (tour.spots.length && !confirm(T("Ganti screenshot? Kotak yang sudah ada tetap di posisinya; cek lagi setelah diganti."))) return;
+  shrink(f).then((r) => { newImg = r; setDirty(true); drawStage(); }, (e) => flash(e.message, true));
+};
+
+/* ---------- simpan, pratinjau, hapus ---------- */
+$("save").onclick = () => busy($("save"), async () => {
+  const body = { title: $("title").value, spots: tour.spots };
+  if (newImg) Object.assign(body, { image: newImg.data, iw: newImg.w, ih: newImg.h });
+  await api("PUT", "/api/tours/" + tour.id, body);
+  setDirty(false); flash(T("Tersimpan.")); await loadList(tour.id);
+});
+const link = () => location.origin + "/v/" + tour.id;
+$("view").onclick = () => { if (dirty) flash(T("Simpan dulu supaya pratinjau menampilkan perubahan terbaru."), true); open(link(), "_blank", "noopener"); };
+$("copy").onclick = async () => { try { await navigator.clipboard.writeText(link()); flash(T("Link tersalin.")); } catch { prompt(T("Salin link ini:"), link()); } };
+$("delTour").onclick = () => {
+  if (!confirm(T("Hapus tur ini?") + "\n" + tour.title)) return;
+  busy($("delTour"), async () => {
+    await api("DELETE", "/api/tours/" + tour.id); tour = null; setDirty(false);
+    $("editor").hidden = true; $("none").hidden = false; flash(T("Terhapus.")); await loadList();
+  });
+};
+
+loadList().catch((e) => flash(e.message, true));
+</script>
+</body>
+</html>

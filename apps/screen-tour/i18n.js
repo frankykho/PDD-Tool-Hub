@@ -1,0 +1,43 @@
+// Kamus bahasa Inggris Tur Layar (editor page.html + halaman nasabah view.html), dipakai shared/i18n.js.
+// Isi tur (judul, nama menu, penjelasan, tujuan) bertanda translate="no" dan tetap seperti yang ditulis.
+export default {
+  // pesan server
+  "Sesi habis. Muat ulang halaman.": "Session expired. Reload the page.",
+  "Permintaan ditolak.": "Request rejected.",
+  "Tur tidak ditemukan.": "Tour not found.",
+  "Isi judul tur.": "Enter the tour title.",
+  "Screenshot tidak terbaca. Pilih file gambar (PNG, JPG, atau WebP).": "The screenshot could not be read. Choose an image file (PNG, JPG, or WebP).",
+  "Screenshot terlalu besar. Pakai gambar yang lebih kecil.": "The screenshot is too large. Use a smaller image.",
+  // editor
+  "Tur Layar": "Screen Tour",
+  "+ Tur baru": "+ New tour", "Tur baru": "New tour",
+  "Judul tur": "Tour title", "mis. Halaman Home": "e.g. Home screen",
+  "Belum disimpan": "Not saved", "Simpan": "Save",
+  "Pilih screenshot": "Choose screenshot", "Pratinjau": "Preview", "Salin link": "Copy link", "Hapus tur": "Delete tour",
+  "Tarik kotak di atas menu untuk menambah. Klik kotak untuk memilihnya. Urutan nomor = urutan tombol Lanjut.": "Drag a box over a menu to add it. Click a box to select it. The numbers set the order of the Next button.",
+  "Nama menu": "Menu name", "mis. Top Up": "e.g. Top Up",
+  "Penjelasan": "Description", "mis. Menambah dana ke akun Anda untuk berinvestasi.": "e.g. Add funds to your account to invest.",
+  "Tujuan": "Purpose", "mis. Isi dana akun dalam beberapa ketukan.": "e.g. Fund your account in a few taps.",
+  "Link panduan (opsional)": "Guide link (optional)", "https://… (mis. link tutorial Top Up)": "https://… (e.g. the Top Up tutorial link)",
+  "Naikkan urutan": "Move up", "Turunkan urutan": "Move down",
+  "Gambar ulang kotak": "Redraw box", "Tarik kotak baru di gambar…": "Drag a new box on the image…", "Hapus kotak": "Delete box",
+  "Belum ada kotak dipilih.": "No box selected.", "Daftar menu": "Menu list",
+  "Pilih tur di kiri, atau klik + Tur baru.": "Choose a tour on the left, or click + New tour.",
+  "Admin": "Admin", "Editor": "Editor",
+  "Perubahan belum disimpan. Tinggalkan?": "Changes are not saved. Leave anyway?",
+  "{x} menu": "{x} menus", "tanpa screenshot": "no screenshot", "Belum ada tur.": "No tours yet.",
+  "Pilih screenshot dulu, lalu tarik kotak di atas tiap menu.": "Choose a screenshot first, then drag a box over each menu.",
+  "(tanpa nama)": "(no name)", "Menu {x}": "Menu {x}",
+  "Maksimal {x} menu per tur.": "At most {x} menus per tour.",
+  "File ini bukan gambar yang bisa dibaca.": "This file is not a readable image.",
+  "Ganti screenshot? Kotak yang sudah ada tetap di posisinya; cek lagi setelah diganti.": "Replace the screenshot? Existing boxes keep their positions; check them again after replacing.",
+  "Tersimpan.": "Saved.", "Terhapus.": "Deleted.", "Link tersalin.": "Link copied.", "Salin link ini:": "Copy this link:",
+  "Simpan dulu supaya pratinjau menampilkan perubahan terbaru.": "Save first so the preview shows your latest changes.",
+  "Hapus tur ini?": "Delete this tour?",
+  // halaman nasabah
+  "PANDUAN": "GUIDE", "Pilih menu": "Choose menu", "Tutup": "Close",
+  "Kembali": "Back", "Lanjut": "Next", "Ulangi": "Start over",
+  "Ketuk {x} untuk melihat panduannya": "Tap {x} to see its guide",
+  "Tujuan:": "Purpose:", "Buka panduannya": "Open the guide",
+  "Screenshot belum diunggah.": "No screenshot uploaded yet.", "Belum ada menu di tur ini.": "This tour has no menus yet.",
+};

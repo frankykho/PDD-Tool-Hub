@@ -1,0 +1,8 @@
+{
+  "name": "screen-tour",
+  "main": "worker.js",
+  "compatibility_date": "2026-09-22",
+  // node:buffer untuk menyajikan screenshot dari D1
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [{ "binding": "DB", "database_name": "insight-db", "database_id": "auto" }]
+}
